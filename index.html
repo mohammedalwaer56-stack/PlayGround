@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+  <title>Redline — Drag Racing</title>
+  <style>
+    :global(*) { box-sizing: border-box; }
+    :root { --red:#ff4428; --ink:#090a0c; --panel:#17191d; --line:#34363b; --lime:#cbe34c; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#090a0c; }
+    body { font-family:Arial, Helvetica, sans-serif; color:#f4f4f2; user-select:none; }
+    button { font:inherit; }
+    #app { width:100%; height:100%; position:relative; background:#111318; }
+
+    .hud { position:absolute; inset:0; z-index:10; pointer-events:none; }
+    .topbar { height:86px; display:flex; align-items:center; justify-content:space-between; padding:0 28px; border-bottom:1px solid rgba(255,255,255,.09); background:linear-gradient(180deg,rgba(8,9,11,.95),rgba(8,9,11,.7)); }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brandmark { width:38px;height:38px;border:3px solid var(--red);transform:skew(-12deg);display:grid;place-items:center;font-weight:950;font-size:18px;color:#fff; }
+    .brandname { font-size:23px;font-weight:950;letter-spacing:1.5px; }
+    .brandname span { color:var(--red); }
+    .race-meta { display:flex; align-items:center; gap:34px; }
+    .meta { text-align:right; }
+    .meta label { display:block; color:#777b84; font-size:9px; letter-spacing:2px; font-weight:900; }
+    .meta strong { display:block; margin-top:5px; font-size:16px; }
+    .meta strong em { color:var(--lime); font-style:normal; }
+
+    .stage { position:absolute; left:0; right:0; top:86px; bottom:190px; overflow:hidden; background:linear-gradient(#4d5359 0 20%, #a7adb0 20% 23%, #30343a 23% 100%); }
+    .sky { position:absolute; inset:0 0 62%; background:linear-gradient(180deg,#5d666d,#9da7aa); }
+    .grandstand { position:absolute; left:-5%; right:-5%; height:18%; top:19%; background:repeating-linear-gradient(90deg,#202329 0 70px,#34383d 70px 74px); transform:perspective(300px) rotateX(-4deg); border-bottom:5px solid #4b4f52; }
+    .grandstand:after { content:""; position:absolute; inset:12px 0 auto; height:6px; background:#d9dcda; box-shadow:0 18px 0 #b64a32,0 36px 0 #dfdfd6,0 54px 0 #25272b; }
+    .track { position:absolute; left:-12%; right:-12%; top:30%; bottom:-16%; background:linear-gradient(180deg,#34373a 0,#17191b 68%,#0c0d0e 100%); clip-path:polygon(32% 0,68% 0,100% 100%,0 100%); }
+    .track:before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 12.3%,rgba(255,255,255,.08) 12.5% 12.7%,transparent 12.9% 25%); opacity:.7; }
+    .track:after { content:""; position:absolute; left:49.5%; width:1%; height:100%; background:repeating-linear-gradient(180deg,#e9c94f 0 22px,transparent 22px 42px); opacity:.75; }
+    .cones { position:absolute; left:17%; right:17%; bottom:23%; height:9%; border-top:3px solid #e84a2b; display:flex; justify-content:space-around; opacity:.8; }
+    .cones i { width:16px; height:32px; background:linear-gradient(135deg,#f34a2d 0 50%,#eee 50% 65%,#f34a2d 65%); clip-path:polygon(50% 0,100% 100%,0 100%); }
+
+    .lanes { position:absolute; inset:29% 15% 7%; display:grid; grid-template-columns:1fr 1fr; gap:7%; }
+    .lane { position:relative; }
+    .car { position:absolute; left:50%; bottom:20%; width:210px; height:88px; transform:translateX(-50%) skewX(-2deg); filter:drop-shadow(0 18px 10px rgba(0,0,0,.55)); transition:left .08s linear,bottom .08s linear,transform .08s; }
+    .car.opponent { bottom:31%; transform:translateX(-50%) scale(.78) skewX(-2deg); filter:brightness(.78) drop-shadow(0 16px 8px rgba(0,0,0,.5)); }
+    .car-body { position:absolute; inset:25px 7px 10px; background:linear-gradient(180deg,#e7412e,#9d1d15); clip-path:polygon(9% 38%,20% 5%,58% 0,87% 20%,100% 72%,92% 100%,4% 100%,0 72%); border-bottom:6px solid #68140e; }
+    .car.opponent .car-body { background:linear-gradient(180deg,#d8dadd,#777c82); border-bottom-color:#3c4044; }
+    .windshield { position:absolute; left:64px; top:28px; width:76px; height:31px; background:#10131a; clip-path:polygon(14% 0,74% 0,100% 100%,0 100%); border:3px solid rgba(255,255,255,.18); }
+    .wheel { position:absolute; bottom:7px; width:43px;height:43px;border-radius:50%;background:#08090a;border:7px solid #25272a;box-shadow:inset 0 0 0 5px #45484b; }
+    .wheel:after { content:""; position:absolute; inset:9px; border-radius:50%; background:#aaa; }
+    .wheel.left{left:18px}.wheel.right{right:14px}
+    .headlights { position:absolute; right:12px; top:49px; width:24px; height:7px; background:#fffbd2; box-shadow:16px 10px 18px 10px rgba(255,255,220,.28); }
+    .spoiler { position:absolute; right:2px; top:20px; width:58px;height:5px;background:#24272a;transform:rotate(-4deg); }
+    .nos-flame { display:none; position:absolute; left:-38px; top:48px; width:50px;height:13px;background:linear-gradient(90deg,#fff,#54cfff 42%,transparent);clip-path:polygon(0 50%,100% 0,78% 50%,100% 100%);filter:blur(1px); }
+    .burnout { animation:shake .08s infinite alternate; }
+    @keyframes shake { from{margin-left:-2px} to{margin-left:2px} }
+
+    .speedometer { position:absolute; left:28px; bottom:18px; width:180px; height:180px; border-radius:50%; background:radial-gradient(circle,#17191d 0 54%,#0b0c0f 55% 57%,#25282d 58% 60%,#090a0c 61%); border:1px solid #34363a; box-shadow:0 12px 30px rgba(0,0,0,.35); }
+    .dial { position:absolute; inset:23px; border-radius:50%; border:1px dashed #777b80; }
+    .speedometer .rpm-label { position:absolute; top:39px; width:100%; text-align:center; color:#858992;font-size:9px;letter-spacing:2px;font-weight:900; }
+    .speed { position:absolute; top:59px; width:100%; text-align:center; font-size:48px; line-height:1; font-weight:950; letter-spacing:-3px; }
+    .unit { position:absolute; top:113px; width:100%; text-align:center; color:#777b84; font-size:9px; letter-spacing:3px; font-weight:bold; }
+    .needle { position:absolute; left:88px; bottom:88px; width:3px;height:62px;background:var(--red);transform-origin:bottom center;transform:rotate(-55deg);transition:transform .08s; }
+
+    .bottom { position:absolute; left:0; right:0; bottom:0; height:190px; background:#111316; border-top:1px solid #303238; display:grid; grid-template-columns:230px 1fr 280px; pointer-events:auto; }
+    .stage-panel { padding:20px 28px; border-right:1px solid #303238; }
+    .eyebrow { color:#777b84;font-size:9px;font-weight:900;letter-spacing:2px; }
+    .stage-panel h2 { margin:8px 0 2px;font-size:22px; }
+    .stage-panel p { margin:0;color:#777b84;font-size:11px; }
+    .tree-panel { display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
+    .countdown { position:absolute; top:12px; font-size:12px; letter-spacing:5px; color:#858993;font-weight:900; }
+    .tree { display:flex; gap:13px; margin-top:20px; }
+    .tree-col { display:flex;flex-direction:column;align-items:center;gap:6px; }
+    .bulb { width:20px;height:20px;border-radius:50%;background:#292b30;border:2px solid #44474d;box-shadow:inset 0 2px 4px #111; }
+    .bulb.amber.on { background:#ffc32c;box-shadow:0 0 18px #ffc32c,inset 0 2px 2px #fff3ad; }
+    .bulb.green.on { background:#63d35c;box-shadow:0 0 18px #63d35c,inset 0 2px 2px #cfffc9; }
+    .tree-label { color:#777b84;font-size:8px;letter-spacing:2px;margin-top:4px; }
+
+    .controls { border-left:1px solid #303238; padding:18px 22px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .control { border:1px solid #34373d;background:#1b1d21;border-radius:3px;color:#aaaeb5;font-size:9px;letter-spacing:1.5px;font-weight:bold;text-align:center;padding:8px 4px;display:flex;flex-direction:column;justify-content:center;align-items:center; }
+    .control kbd { display:grid;place-items:center;width:42px;height:32px;margin-bottom:6px;border:1px solid #555960;border-radius:3px;background:#0d0f12;color:#fff;font-size:13px;box-shadow:0 3px 0 #050607; }
+    .control.active { color:#fff;border-color:var(--red);background:#29201e; }
+    .control.nos kbd { color:var(--lime); }
+
+    .status { position:absolute; left:50%; top:41%; transform:translate(-50%,-50%); z-index:20; text-align:center; pointer-events:none; }
+    .status h1 { margin:0; font-size:68px; line-height:.95;font-style:italic;font-weight:950;letter-spacing:-4px;text-transform:uppercase;text-shadow:0 6px 20px #000; }
+    .status h1 small { display:block;font-size:13px;letter-spacing:7px;color:var(--lime);margin-top:14px;text-shadow:none; }
+    .status.hidden { display:none; }
+
+    .reaction { position:absolute; right:32px; top:110px; text-align:right; z-index:30; }
+    .reaction label { color:#858993;font-size:9px;letter-spacing:2px;font-weight:bold; }
+    .reaction strong { display:block;font-size:28px;margin-top:3px; }
+
+    #launch { pointer-events:auto; position:absolute; left:50%; bottom:205px; transform:translateX(-50%); z-index:40; border:0; border-radius:3px; background:var(--red); color:#fff; height:46px; padding:0 34px; font-weight:950; letter-spacing:2px; cursor:pointer; box-shadow:0 8px 24px rgba(255,68,40,.25); }
+    #launch:hover { filter:brightness(1.08); }
+
+    @media(max-width:800px){
+      .topbar{height:68px;padding:0 14px}.brandname{font-size:18px}.meta:nth-child(2){display:none}.race-meta{gap:12px}.stage{top:68px;bottom:170px}.bottom{height:170px;grid-template-columns:155px 1fr 170px}.stage-panel{padding:14px}.stage-panel h2{font-size:16px}.controls{padding:12px 8px}.control kbd{width:34px}.speedometer{width:130px;height:130px;left:12px}.dial{inset:17px}.speedometer .rpm-label{top:27px}.speed{top:43px;font-size:36px}.unit{top:84px}.needle{left:63px;bottom:64px;height:45px}.car{width:150px;height:66px}.lanes{inset:31% 8% 5%}.status h1{font-size:46px}.reaction{top:82px;right:14px} #launch{bottom:185px}
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="topbar">
+      <div class="brand"><div class="brandmark">R</div><div class="brandname">RED<span>LINE</span></div></div>
+      <div class="race-meta">
+        <div class="meta"><label>EVENT</label><strong>FRIDAY NIGHT</strong></div>
+        <div class="meta"><label>CLASS</label><strong>STREET <em>• 1/4 MI</em></strong></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="sky"></div><div class="grandstand"></div><div class="track"></div>
+    <div class="cones"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="lanes">
+      <div class="lane"><div class="car" id="player"><div class="nos-flame" id="flame"></div><div class="spoiler"></div><div class="windshield"></div><div class="car-body"></div><div class="wheel left"></div><div class="wheel right"></div><div class="headlights"></div></div></div>
+      <div class="lane"><div class="car opponent" id="opponent"><div class="spoiler"></div><div class="windshield"></div><div class="car-body"></div><div class="wheel left"></div><div class="wheel right"></div><div class="headlights"></div></div></div>
+    </div>
+    <div class="speedometer"><div class="dial"></div><div class="rpm-label">RPM ×1000</div><div class="speed" id="speed">000</div><div class="unit">MPH</div><div class="needle" id="needle"></div></div>
+    <div class="status hidden" id="status"><h1 id="statusText">GET READY<small id="statusSub">HOLD THE LINE</small></h1></div>
+    <div class="reaction"><label>REACTION</label><strong id="reaction">—</strong></div>
+  </main>
+
+  <button id="launch">START RACE</button>
+
+  <footer class="bottom">
+    <div class="stage-panel"><div class="eyebrow">NEXT STAGE</div><h2 id="stageName">DESERT 1320</h2><p id="distance">QUARTER MILE</p></div>
+    <div class="tree-panel">
+      <div class="countdown" id="countdown">STAGED</div>
+      <div class="tree">
+        <div class="tree-col"><div class="bulb amber"></div><div class="bulb amber"></div><div class="bulb amber"></div><div class="bulb green"></div><div class="tree-label">YOU</div></div>
+        <div class="tree-col"><div class="bulb amber"></div><div class="bulb amber"></div><div class="bulb amber"></div><div class="bulb green"></div><div class="tree-label">RIVAL</div></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="control" id="launchControl"><kbd>SPACE</kbd>LAUNCH</div>
+      <div class="control" id="shiftControl"><kbd>SHIFT</kbd>SHIFT</div>
+      <div class="control nos" id="nosControl"><kbd>N</kbd>NITRO</div>
+      <div class="control"><kbd>R</kbd>RESET</div>
+    </div>
+  </footer>
+</div>
+<script>
+(() => {
+  const player=document.getElementById('player'), opponent=document.getElementById('opponent');
+  const speedEl=document.getElementById('speed'), needle=document.getElementById('needle');
+  const status=document.getElementById('status'), statusText=document.getElementById('statusText'), statusSub=document.getElementById('statusSub');
+  const launchBtn=document.getElementById('launch'), reactionEl=document.getElementById('reaction'), countdown=document.getElementById('countdown');
+  const flame=document.getElementById('flame');
+  let state='idle', speed=0, distance=0, gear=1, raceStart=0, goTime=0, last=0, nos=100, keys={};
+  let redPlayer=false, falseStart=false, opponentDistance=0, playerBest=0;
+  const bulbs=[...document.querySelectorAll('.bulb')];
+
+  function reset(){
+    state='idle';speed=0;distance=0;gear=1;nos=100;redPlayer=false;falseStart=false;opponentDistance=0;
+    player.style.bottom='20%';opponent.style.bottom='31%';player.classList.remove('burnout');flame.style.display='none';
+    speedEl.textContent='000';needle.style.transform='rotate(-55deg)';reactionEl.textContent='—';countdown.textContent='STAGED';launchBtn.textContent='START RACE';launchBtn.style.display='block';
+    bulbs.forEach(b=>b.classList.remove('on'));status.classList.add('hidden');
+  }
+  function start(){
+    reset();launchBtn.style.display='none';state='staging';status.classList.remove('hidden');statusText.innerHTML='STAGED<small>WAIT FOR GREEN</small>';countdown.textContent='FOCUS';
+    let step=0; const stages=[3,2,1];
+    const bulbLeft=[bulbs[0],bulbs[1],bulbs[2]];
+    let staged=setInterval(()=>{ if(state!=='staging')return clearInterval(staged); bulbLeft[step].classList.add('on'); step++; if(step===3){clearInterval(staged);setTimeout(()=>{ if(state==='staging'){ bulbs.forEach((b,i)=>i===3||i===7?b.classList.add('on') : b.classList.remove('on')); state='racing';goTime=performance.now();raceStart=goTime;status.classList.add('hidden');countdown.textContent='GREEN'; }},650);}},500);
+  }
+  function keyControl(id,on){document.getElementById(id).classList.toggle('active',on)}
+  function shift(){ if(state==='racing' && gear<6 && speed>(gear*28-8)){gear++; } }
+  function loop(t){
+    const dt=Math.min((t-last)/1000,.04||0);last=t;
+    if(state==='racing'){
+      const launch=keys.Space||keys.ArrowUp;
+      const shifting=keys.ShiftLeft||keys.ShiftRight;
+      const nitro=keys.KeyN && nos>0;
+      if(launch){
+        if(!raceStart) raceStart=t;
+        if(!reactionEl.textContent.includes('s')) reactionEl.textContent=((t-goTime)/1000).toFixed(3)+'s';
+        const gearLimit=gear*34;
+        let accel=(26-(gear*1.8))*dt;
+        if(nitro && nos>0){accel*=1.5;nos-=28*dt;flame.style.display='block'}else flame.style.display='none';
+        speed=Math.min(gearLimit+(nitro?24:0),speed+accel*8.2);
+        gear=Math.max(gear,Math.min(6,Math.floor(speed/34)+1));
+        distance+=speed*.0000082*dt*100;
+      }else{speed=Math.max(0,speed-12*dt);flame.style.display='none'}
+      opponentDistance+= (7.2+gear*.05)*dt*.8;
+      const oppSpeed=48+opponentDistance*1.9;
+      opponentDistance+=oppSpeed*dt*.00055;
+      player.style.bottom=(20+Math.min(28,distance*.25))+'%';
+      opponent.style.bottom=(31+Math.min(24,opponentDistance*.24))+'%';
+      if(opponentDistance>100 && distance<100) {endRace(false)}
+      if(distance>100) endRace(true);
+    }
+    const display=Math.round(speed);
+    speedEl.textContent=String(display).padStart(3,'0');needle.style.transform=`rotate(${-55+Math.min(110,speed/1.7)}deg)`;
+    keyControl('launchControl',!!(keys.Space||keys.ArrowUp));keyControl('shiftControl',!!(keys.ShiftLeft||keys.ShiftRight));keyControl('nosControl',!!keys.KeyN);
+    requestAnimationFrame(loop);
+  }
+  function endRace(win){
+    if(state!=='racing')return;state='finished';flame.style.display='none';
+    status.classList.remove('hidden');statusText.innerHTML=(win?'YOU WIN':'RIVAL WINS')+'<small>'+ (win?'NEW BEST 10.82':'TRY AGAIN')+'</small>';countdown.textContent='FINISHED';launchBtn.textContent='RACE AGAIN';launchBtn.style.display='block';
+  }
+
+  window.addEventListener('keydown',e=>{ keys[e.code]=true;if(['Space','ArrowUp','ShiftLeft','ShiftRight'].includes(e.code))e.preventDefault(); if(e.code==='ShiftLeft'||e.code==='ShiftRight')shift(); if(e.code==='KeyR')reset(); if(e.code==='Enter'||e.code==='Space'){ if(state==='idle'||state==='finished')start(); } });
+  window.addEventListener('keyup',e=>{keys[e.code]=false});
+  launchBtn.addEventListener('click',start);
+  reset();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
