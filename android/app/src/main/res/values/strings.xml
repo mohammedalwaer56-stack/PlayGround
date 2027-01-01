@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Flappy Bird</string>
+    <color name="launch_bg">#2b2358</color>
+    <color name="icon_bg">#2b2358</color>
+    <color name="brand_gold">#ffd54a</color>
+</resources>
