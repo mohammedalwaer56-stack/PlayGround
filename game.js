@@ -121,6 +121,9 @@
     bestTop: document.getElementById('bestTop'),
     soundBtn: document.getElementById('soundBtn'),
     pauseBtn: document.getElementById('pauseBtn'),
+    charPicker: document.getElementById('charPicker'),
+    charChips: Array.from(document.querySelectorAll('.char-chip')),
+    charAvatars: Array.from(document.querySelectorAll('.char-avatar')),
     hud: document.getElementById('hud'),
     score: document.getElementById('score'),
     chapterLabel: document.getElementById('chapterLabel'),
@@ -146,6 +149,64 @@
 
   const BEST_KEY = 'flappyBird.best';
   const MUTED_KEY = 'flappyBird.muted';
+  const CHARACTER_KEY = 'flappyBird.character';
+
+  const CHARACTERS = [
+    {
+      id: 'sunny',
+      name: 'Sunny',
+      kind: 'Golden finch',
+      ink: '#3b2418',
+      body: ['#fff08c', '#ffd24a', '#ff9a2c'],
+      belly: 'rgba(255,244,207,0.92)',
+      cheek: 'rgba(255,96,70,0.36)',
+      facePatch: false,
+      wing: ['#ffe975', '#ffc43d', '#ff9a2a'],
+      wingLine: 'rgba(150,72,12,0.5)',
+      wingBars: null,
+      tail: ['#ffb23d', '#ff9a2e'],
+      crest: ['#ffe069', '#ffb02e'],
+      crestStyle: 'fluff',
+      eyeWhite: '#fffdf4',
+      beakLower: '#d83b2b',
+      beakUpper: ['#ff8646', '#f5532c'],
+      beakHighlight: 'rgba(255,236,194,0.62)',
+      scarf: ['#ff5a42', '#e43f31'],
+      scarfInk: '#47211b',
+      scarfKnot: '#ff5a42',
+      scarfKnotHi: 'rgba(255,180,140,0.55)',
+      feathers: ['#ffd447', '#ffab2e', '#ff7433', '#fff1c8'],
+      spark: ['#ffe27a', '#fff6dc', '#ffb23e'],
+      pitch: 1
+    },
+    {
+      id: 'breezy',
+      name: 'Breezy',
+      kind: 'Blue jay',
+      ink: '#172343',
+      body: ['#e4f7ff', '#74c0f5', '#2b6fd2'],
+      belly: 'rgba(240,251,255,0.95)',
+      cheek: 'rgba(255,116,116,0.26)',
+      facePatch: true,
+      wing: ['#c9efff', '#62b4f4', '#2c71d1'],
+      wingLine: 'rgba(16,50,116,0.42)',
+      wingBars: 'rgba(247,253,255,0.86)',
+      tail: ['#63b9f6', '#2d70d4'],
+      crest: ['#8dd8ff', '#2f74d8'],
+      crestStyle: 'spiky',
+      eyeWhite: '#fffef8',
+      beakLower: '#b8681f',
+      beakUpper: ['#ffe38c', '#ffa92e'],
+      beakHighlight: 'rgba(255,251,223,0.72)',
+      scarf: ['#ffd34d', '#f2a01e'],
+      scarfInk: '#5b3810',
+      scarfKnot: '#ffd34d',
+      scarfKnotHi: 'rgba(255,247,196,0.65)',
+      feathers: ['#aee4ff', '#5db3f2', '#2c70d0', '#f4fbff'],
+      spark: ['#bfe8ff', '#f6fcff', '#64b6f4'],
+      pitch: 1.12
+    }
+  ];
 
   function readNumber(key, fallback) {
     try {
@@ -167,6 +228,7 @@
 
   let best = clamp(readNumber(BEST_KEY, 0), 0, 999999);
   let muted = readNumber(MUTED_KEY, 0) === 1;
+  let selectedCharacter = clamp(readNumber(CHARACTER_KEY, 0), 0, CHARACTERS.length - 1);
 
   /* ------------------------------------------------------------------------
      Gameplay constants (all in "design units", multiplied by u at use)
@@ -247,6 +309,10 @@
   const capH = () => BASE.capH * u;
   const colR = () => BASE.colR * u;
 
+  function currentCharacter() {
+    return CHARACTERS[selectedCharacter] || CHARACTERS[0];
+  }
+
   function currentPalette() {
     if (paletteScore !== score || !paletteCache) {
       paletteCache = paletteForScore(score);
@@ -257,6 +323,33 @@
 
   function syncBodyState() {
     dom.body.dataset.state = state;
+  }
+
+  function syncCharacterUI() {
+    const ch = currentCharacter();
+    dom.body.dataset.character = ch.id;
+    for (const btn of dom.charChips) {
+      const active = btn.dataset.char === ch.id;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function selectCharacter(index, opts = {}) {
+    if (state === 'playing' || state === 'dying' || state === 'paused') return;
+    const count = CHARACTERS.length;
+    const next = ((index % count) + count) % count;
+    if (next === selectedCharacter) return;
+    selectedCharacter = next;
+    const ch = currentCharacter();
+    writeStore(CHARACTER_KEY, selectedCharacter);
+    syncCharacterUI();
+    bird.wingKick = Math.max(bird.wingKick, 0.55);
+    if (opts.sound !== false) {
+      Sound.ensure();
+      Sound.switchBird();
+    }
+    dom.liveStatus.textContent = 'Flyer changed to ' + ch.name + ', the ' + ch.kind.toLowerCase() + '.';
   }
 
   function setBest(value) {
@@ -352,10 +445,10 @@
       src.stop(t0 + dur + 0.04);
     },
 
-    flap() {
-      this.noise(0.085, { vol: 0.07, type: 'bandpass', freq: 1150, q: 0.7 });
-      this.tone(350, 0.11, { type: 'triangle', vol: 0.1, slide: 640 });
-      this.tone(700, 0.07, { type: 'sine', vol: 0.035, slide: 980 });
+    flap(pitch = 1) {
+      this.noise(0.085, { vol: 0.07, type: 'bandpass', freq: 1150 * pitch, q: 0.7 });
+      this.tone(350 * pitch, 0.11, { type: 'triangle', vol: 0.1, slide: 640 * pitch });
+      this.tone(700 * pitch, 0.07, { type: 'sine', vol: 0.035, slide: 980 * pitch });
     },
 
     score(n) {
@@ -402,6 +495,11 @@
     click() {
       this.tone(660, 0.06, { type: 'sine', vol: 0.065 });
       this.tone(880, 0.07, { type: 'sine', vol: 0.045, delay: 0.03 });
+    },
+
+    switchBird() {
+      this.tone(620, 0.09, { type: 'triangle', vol: 0.075, slide: 920 });
+      this.tone(1040, 0.13, { type: 'sine', vol: 0.06, delay: 0.065, slide: 1320 });
     }
   };
 
@@ -509,7 +607,8 @@
       });
     }
     if (Math.random() < 0.78) {
-      const col = Math.random() < 0.5 ? '#ffd24a' : '#ff9d34';
+      const ch = currentCharacter();
+      const col = Math.random() < 0.5 ? ch.feathers[0] : ch.feathers[1];
       addParticle({
         type: 'feather', layer: 'back',
         x: birdX - 13 * u, y: bird.y + rand(-4, 8) * u,
@@ -523,12 +622,13 @@
   }
 
   function emitScoreBurst(pipe) {
-    const colors = ['#ffe27a', '#fff6dc', '#ffb23e'];
+    const ch = currentCharacter();
+    const colors = ch.spark;
     addParticle({
       type: 'ring', layer: 'front',
       x: birdX, y: bird.y, vx: 0, vy: 0,
       life: 0.42, maxLife: 0.42,
-      size: 14 * u, grow: 125 * u, color: '#ffe27a', width: 3.4 * u
+      size: 14 * u, grow: 125 * u, color: colors[0], width: 3.4 * u
     });
     for (let i = 0; i < 11; i++) {
       const a = rand(0, TAU);
@@ -563,7 +663,8 @@
   }
 
   function emitHitBurst() {
-    const featherCols = ['#ffd447', '#ffab2e', '#ff7433', '#fff1c8'];
+    const ch = currentCharacter();
+    const featherCols = ch.feathers;
     for (let i = 0; i < 17; i++) {
       const a = rand(0, TAU);
       const sp = rand(120, 390) * u;
@@ -585,7 +686,7 @@
         x: birdX, y: bird.y,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         life: rand(0.3, 0.55), maxLife: 0.55,
-        size: rand(4, 7) * u, color: i % 2 ? '#fff6da' : '#ffd85a',
+        size: rand(4, 7) * u, color: i % 2 ? ch.spark[1] : ch.spark[0],
         rot: rand(0, TAU), vr: rand(-5, 5), gravity: 280 * u, drag: 1.0
       });
     }
@@ -593,7 +694,7 @@
       type: 'ring', layer: 'front',
       x: birdX, y: bird.y, vx: 0, vy: 0,
       life: 0.36, maxLife: 0.36,
-      size: 16 * u, grow: 170 * u, color: '#fff3d6', width: 4 * u
+      size: 16 * u, grow: 170 * u, color: ch.spark[1], width: 4 * u
     });
   }
 
@@ -847,7 +948,7 @@
     dom.liveStatus.textContent = 'Flight started. Tap, click or press Space to flap.';
     emitFlap();
     Sound.start();
-    Sound.flap();
+    Sound.flap(currentCharacter().pitch);
   }
 
   function goHome() {
@@ -966,7 +1067,7 @@
     if (state !== 'playing') return;
     bird.vy = BASE.flap * u;
     bird.wingKick = 1;
-    Sound.flap();
+    Sound.flap(currentCharacter().pitch);
     emitFlap();
   }
 
@@ -1950,248 +2051,315 @@
      The bird
      ------------------------------------------------------------------------ */
 
-  function smoothPolyline(pts) {
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
+  function smoothPolyline(c, pts) {
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length - 1; i++) {
       const xc = (pts[i][0] + pts[i + 1][0]) / 2;
       const yc = (pts[i][1] + pts[i + 1][1]) / 2;
-      ctx.quadraticCurveTo(pts[i][0], pts[i][1], xc, yc);
+      c.quadraticCurveTo(pts[i][0], pts[i][1], xc, yc);
     }
     const last = pts[pts.length - 1];
-    ctx.lineTo(last[0], last[1]);
+    c.lineTo(last[0], last[1]);
   }
 
-  function drawScarfTails(t, vy, by, rot) {
+  function paintScarfTails(c, ch, t, vy, by, rot, scale, anchorX) {
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
-    const neckX = birdX + (cos * -13 - sin * -5) * u;
-    const neckY = by + (sin * -13 + cos * -5) * u;
-    const speedFactor = 0.65 + 0.35 * Math.min(1, Math.abs(vy) / (480 * u));
-    const wind = clamp(vy / (900 * u), -0.7, 0.9);
-    const colors = ['#ff5a42', '#e43f31'];
+    const neckX = anchorX + (cos * -13 - sin * -5) * scale;
+    const neckY = by + (sin * -13 + cos * -5) * scale;
+    const speedFactor = 0.65 + 0.35 * Math.min(1, Math.abs(vy) / (480 * scale));
+    const wind = clamp(vy / (900 * scale), -0.7, 0.9);
 
     for (let s = 0; s < 2; s++) {
       const pts = [];
       const n = 6;
-      const len = (32 + s * 9) * u;
+      const len = (32 + s * 9) * scale;
       for (let i = 0; i <= n; i++) {
         const k = i / n;
-        const px = neckX - k * len + Math.sin(t * 8.2 - k * 4.3 + s * 1.7) * k * 3.0 * u * (1 + s * 0.3);
-        const py = neckY + (s === 0 ? -1.5 : 3.2) * u + k * (s === 0 ? -3.2 : 5.2) * u +
-          Math.sin(t * (7.7 - s * 0.5) - k * 4.7 + s * 2.2 + 0.8) * (2.3 + k * 5.4) * u * speedFactor +
-          wind * (3 + k * 10) * u;
+        const px = neckX - k * len + Math.sin(t * 8.2 - k * 4.3 + s * 1.7) * k * 3.0 * scale * (1 + s * 0.3);
+        const py = neckY + (s === 0 ? -1.5 : 3.2) * scale + k * (s === 0 ? -3.2 : 5.2) * scale +
+          Math.sin(t * (7.7 - s * 0.5) - k * 4.7 + s * 2.2 + 0.8) * (2.3 + k * 5.4) * scale * speedFactor +
+          wind * (3 + k * 10) * scale;
         pts.push([px, py]);
       }
-      smoothPolyline(pts);
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#47211b';
-      ctx.lineWidth = 8.8 * u;
-      ctx.stroke();
-      smoothPolyline(pts);
-      ctx.strokeStyle = colors[s];
-      ctx.lineWidth = 5.0 * u;
-      ctx.stroke();
+      smoothPolyline(c, pts);
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      c.strokeStyle = ch.scarfInk;
+      c.lineWidth = 8.8 * scale;
+      c.stroke();
+      smoothPolyline(c, pts);
+      c.strokeStyle = ch.scarf[s];
+      c.lineWidth = 5.0 * scale;
+      c.stroke();
     }
   }
 
-  function drawWing(angle) {
-    ctx.save();
-    ctx.translate(-4, 2);
-    ctx.rotate(angle);
-    ctx.beginPath();
-    ctx.moveTo(2, -3);
-    ctx.bezierCurveTo(-2, -11, -16, -10, -20, -3);
-    ctx.bezierCurveTo(-24, 3, -16, 9, -5, 8);
-    ctx.bezierCurveTo(0, 8, 3, 5, 3, 1);
-    ctx.closePath();
-    const g = ctx.createLinearGradient(-20, -8, 2, 8);
-    g.addColorStop(0, '#ffe975');
-    g.addColorStop(0.55, '#ffc43d');
-    g.addColorStop(1, '#ff9a2a');
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = '#3b2418';
-    ctx.lineWidth = 2.6;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-3, 3);
-    ctx.quadraticCurveTo(-9, 6, -15, 3);
-    ctx.strokeStyle = 'rgba(150,72,12,0.5)';
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.restore();
+  function paintWing(c, ch, angle) {
+    c.save();
+    c.translate(-4, 2);
+    c.rotate(angle);
+    c.beginPath();
+    c.moveTo(2, -3);
+    c.bezierCurveTo(-2, -11, -16, -10, -20, -3);
+    c.bezierCurveTo(-24, 3, -16, 9, -5, 8);
+    c.bezierCurveTo(0, 8, 3, 5, 3, 1);
+    c.closePath();
+    const g = c.createLinearGradient(-20, -8, 2, 8);
+    g.addColorStop(0, ch.wing[0]);
+    g.addColorStop(0.55, ch.wing[1]);
+    g.addColorStop(1, ch.wing[2]);
+    c.fillStyle = g;
+    c.fill();
+    c.strokeStyle = ch.ink;
+    c.lineWidth = 2.6;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-3, 3);
+    c.quadraticCurveTo(-9, 6, -15, 3);
+    c.strokeStyle = ch.wingLine;
+    c.lineWidth = 1.6;
+    c.lineCap = 'round';
+    c.stroke();
+    if (ch.wingBars) {
+      c.beginPath();
+      c.moveTo(-14.6, -2.6);
+      c.quadraticCurveTo(-9.2, -5.6, -3.6, -3.8);
+      c.moveTo(-13.2, 1.6);
+      c.quadraticCurveTo(-8, -1.0, -2.2, 0.8);
+      c.strokeStyle = ch.wingBars;
+      c.lineWidth = 1.9;
+      c.lineCap = 'round';
+      c.stroke();
+    }
+    c.restore();
   }
 
-  function drawBird() {
-    const INK = '#3b2418';
-    let by = bird.y;
-    if (state === 'ready') by = birdBaseY() + Math.sin(bgTime * 2.6) * 7 * u;
-    const vy = state === 'playing' || state === 'dying' ? bird.vy : 0;
+  function paintCrest(c, ch) {
+    const g = c.createLinearGradient(0, -33, 0, -13);
+    g.addColorStop(0, ch.crest[0]);
+    g.addColorStop(1, ch.crest[1]);
+    c.beginPath();
+    if (ch.crestStyle === 'spiky') {
+      c.moveTo(-9, -12.5);
+      c.quadraticCurveTo(-12.5, -21, -16.5, -27.5);
+      c.quadraticCurveTo(-8.5, -23, -4.8, -17.2);
+      c.quadraticCurveTo(-5.2, -27, -2.6, -34.5);
+      c.quadraticCurveTo(2.6, -26.8, 3.8, -18.2);
+      c.quadraticCurveTo(7.8, -25.4, 12.2, -29.6);
+      c.quadraticCurveTo(11.4, -21.6, 8, -13.5);
+    } else {
+      c.moveTo(-4, -15);
+      c.bezierCurveTo(-7, -21, -3, -24, -1, -18);
+      c.bezierCurveTo(0, -25, 5, -24, 4, -17);
+      c.bezierCurveTo(7, -22, 11, -20, 8, -14);
+    }
+    c.closePath();
+    c.fillStyle = g;
+    c.fill();
+    c.strokeStyle = ch.ink;
+    c.lineWidth = 2.3;
+    c.lineJoin = 'round';
+    c.stroke();
+  }
+
+  function paintBird(c, ch, opts) {
+    const { x, y, rot, vy, wingKick, t, state: animState, scale } = opts;
+    const INK = ch.ink;
 
     // World-space scarf tails always trail behind the little aviator.
-    drawScarfTails(bgTime, vy, by, bird.rot);
+    paintScarfTails(c, ch, t, vy, y, rot, scale, x);
 
-    ctx.save();
-    ctx.translate(birdX, by);
-    ctx.rotate(bird.rot);
-    ctx.scale(u * (1 + bird.wingKick * 0.05), u * (1 - bird.wingKick * 0.045));
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    c.scale(scale * (1 + wingKick * 0.05), scale * (1 - wingKick * 0.045));
 
     // tail feathers
-    ctx.save();
-    ctx.translate(-15, -1);
-    for (const [ang, col] of [[-0.36, '#ffb23d'], [0.24, '#ff9a2e']]) {
-      ctx.save();
-      ctx.rotate(ang);
-      ctx.beginPath();
-      ctx.ellipse(-8, -1, 9, 4.5, 0, 0, TAU);
-      ctx.fillStyle = col;
-      ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      ctx.restore();
+    c.save();
+    c.translate(-15, -1);
+    for (const [ang, col] of [[-0.36, ch.tail[0]], [0.24, ch.tail[1]]]) {
+      c.save();
+      c.rotate(ang);
+      c.beginPath();
+      c.ellipse(-8, -1, 9, 4.5, 0, 0, TAU);
+      c.fillStyle = col;
+      c.fill();
+      c.strokeStyle = INK;
+      c.lineWidth = 2.4;
+      c.stroke();
+      c.restore();
     }
-    ctx.restore();
+    c.restore();
 
     // chubby body
-    const bodyGrad = ctx.createRadialGradient(-6, -8, 2, 0, 0, 26);
-    bodyGrad.addColorStop(0, '#fff08c');
-    bodyGrad.addColorStop(0.45, '#ffd24a');
-    bodyGrad.addColorStop(1, '#ff9a2c');
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 21.5, 18, 0, 0, TAU);
-    ctx.fillStyle = bodyGrad;
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
-    ctx.stroke();
+    const bodyGrad = c.createRadialGradient(-6, -8, 2, 0, 0, 26);
+    bodyGrad.addColorStop(0, ch.body[0]);
+    bodyGrad.addColorStop(0.45, ch.body[1]);
+    bodyGrad.addColorStop(1, ch.body[2]);
+    c.beginPath();
+    c.ellipse(0, 0, 21.5, 18, 0, 0, TAU);
+    c.fillStyle = bodyGrad;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 2.8;
+    c.stroke();
 
-    // warm cream belly and rosy cheek
-    ctx.beginPath();
-    ctx.ellipse(3, 7.5, 12.5, 8.3, -0.08, 0, TAU);
-    ctx.fillStyle = 'rgba(255,244,207,0.92)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(6.4, 4.6, 3.4, 2.3, 0.2, 0, TAU);
-    ctx.fillStyle = 'rgba(255,96,70,0.36)';
-    ctx.fill();
+    // cool face patch for the blue jay
+    if (ch.facePatch) {
+      c.beginPath();
+      c.ellipse(7.2, -2.2, 11.2, 10.0, -0.08, 0, TAU);
+      c.fillStyle = 'rgba(244,252,255,0.8)';
+      c.fill();
+    }
+
+    // cream belly and rosy cheek
+    c.beginPath();
+    c.ellipse(3, 7.5, 12.5, 8.3, -0.08, 0, TAU);
+    c.fillStyle = ch.belly;
+    c.fill();
+    c.beginPath();
+    c.ellipse(6.4, 4.6, 3.4, 2.3, 0.2, 0, TAU);
+    c.fillStyle = ch.cheek;
+    c.fill();
 
     // flapping wing
-    const idleFlap = Math.sin(bgTime * (state === 'ready' ? 7.4 : 8.6)) * (state === 'dying' ? 0.2 : 0.34);
-    const wingAngle = -0.95 * bird.wingKick + idleFlap * (1 - bird.wingKick * 0.8);
-    drawWing(wingAngle);
+    const idleFlap = Math.sin(t * (animState === 'ready' ? 7.4 : 8.6)) * (animState === 'dying' ? 0.2 : 0.34);
+    const wingAngle = -0.95 * wingKick + idleFlap * (1 - wingKick * 0.8);
+    paintWing(c, ch, wingAngle);
 
-    // head tuft
-    ctx.beginPath();
-    ctx.moveTo(-4, -15);
-    ctx.bezierCurveTo(-7, -21, -3, -24, -1, -18);
-    ctx.bezierCurveTo(0, -25, 5, -24, 4, -17);
-    ctx.bezierCurveTo(7, -22, 11, -20, 8, -14);
-    ctx.closePath();
-    ctx.fillStyle = '#ffb02e';
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.3;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
+    paintCrest(c, ch);
 
     // big expressive eye
-    const dizzy = state === 'dying' || state === 'gameover';
-    ctx.beginPath();
-    ctx.arc(9.6, -6.2, 7.0, 0, TAU);
-    ctx.fillStyle = '#fffdf4';
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
+    const dizzy = animState === 'dying' || animState === 'gameover';
+    c.beginPath();
+    c.arc(9.6, -6.2, 7.0, 0, TAU);
+    c.fillStyle = ch.eyeWhite;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 2.2;
+    c.stroke();
     if (dizzy) {
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.3;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(6.4, -9.4); ctx.lineTo(12.8, -3.0);
-      ctx.moveTo(12.8, -9.4); ctx.lineTo(6.4, -3.0);
-      ctx.stroke();
+      c.strokeStyle = INK;
+      c.lineWidth = 2.3;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(6.4, -9.4); c.lineTo(12.8, -3.0);
+      c.moveTo(12.8, -9.4); c.lineTo(6.4, -3.0);
+      c.stroke();
     } else {
-      const pupilY = state === 'playing' ? clamp(vy / (1500 * u), -1.2, 1.2) : 0;
-      ctx.beginPath();
-      ctx.arc(10.7, -6.2 + pupilY, 3.25, 0, TAU);
-      ctx.fillStyle = '#231a22';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(11.8, -7.35 + pupilY, 1.15, 0, TAU);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
+      const pupilY = animState === 'playing' ? clamp(vy / (1500 * scale), -1.2, 1.2) : 0;
+      c.beginPath();
+      c.arc(10.7, -6.2 + pupilY, 3.25, 0, TAU);
+      c.fillStyle = '#231a22';
+      c.fill();
+      c.beginPath();
+      c.arc(11.8, -7.35 + pupilY, 1.15, 0, TAU);
+      c.fillStyle = '#ffffff';
+      c.fill();
     }
 
     // beak (opens a little as the bird flaps)
-    const open = dizzy ? 0.35 : state === 'playing' ? clamp(bird.wingKick, 0, 1) : 0.1;
-    ctx.save();
-    ctx.translate(16.5, 4.6);
-    ctx.rotate(open * 0.32);
-    ctx.translate(-16.5, -4.6);
-    ctx.beginPath();
-    ctx.moveTo(15.5, 4.2);
-    ctx.quadraticCurveTo(21.5, 5.0, 27.2, 4.4);
-    ctx.quadraticCurveTo(25.6, 8.8, 18.5, 10.0);
-    ctx.quadraticCurveTo(16.0, 9.4, 15.0, 6.4);
-    ctx.closePath();
-    ctx.fillStyle = '#d83b2b';
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.restore();
+    const open = dizzy ? 0.35 : animState === 'playing' ? clamp(wingKick, 0, 1) : 0.1;
+    c.save();
+    c.translate(16.5, 4.6);
+    c.rotate(open * 0.32);
+    c.translate(-16.5, -4.6);
+    c.beginPath();
+    c.moveTo(15.5, 4.2);
+    c.quadraticCurveTo(21.5, 5.0, 27.2, 4.4);
+    c.quadraticCurveTo(25.6, 8.8, 18.5, 10.0);
+    c.quadraticCurveTo(16.0, 9.4, 15.0, 6.4);
+    c.closePath();
+    c.fillStyle = ch.beakLower;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 2.4;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.restore();
 
-    const beakGrad = ctx.createLinearGradient(16, -2, 30, 5);
-    beakGrad.addColorStop(0, '#ff8646');
-    beakGrad.addColorStop(1, '#f5532c');
-    ctx.beginPath();
-    ctx.moveTo(15, -2.4);
-    ctx.quadraticCurveTo(24, -1.8, 31, 1.6);
-    ctx.quadraticCurveTo(32.2, 2.6, 30.4, 4.1);
-    ctx.quadraticCurveTo(23, 5.5, 15.5, 4.6);
-    ctx.closePath();
-    ctx.fillStyle = beakGrad;
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(20, -0.8);
-    ctx.quadraticCurveTo(24, 0, 27.2, 1.2);
-    ctx.strokeStyle = 'rgba(255,236,194,0.62)';
-    ctx.lineWidth = 1.4;
-    ctx.lineCap = 'round';
-    ctx.stroke();
+    const beakGrad = c.createLinearGradient(16, -2, 30, 5);
+    beakGrad.addColorStop(0, ch.beakUpper[0]);
+    beakGrad.addColorStop(1, ch.beakUpper[1]);
+    c.beginPath();
+    c.moveTo(15, -2.4);
+    c.quadraticCurveTo(24, -1.8, 31, 1.6);
+    c.quadraticCurveTo(32.2, 2.6, 30.4, 4.1);
+    c.quadraticCurveTo(23, 5.5, 15.5, 4.6);
+    c.closePath();
+    c.fillStyle = beakGrad;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 2.6;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.beginPath();
+    c.moveTo(20, -0.8);
+    c.quadraticCurveTo(24, 0, 27.2, 1.2);
+    c.strokeStyle = ch.beakHighlight;
+    c.lineWidth = 1.4;
+    c.lineCap = 'round';
+    c.stroke();
 
     // scarf knot on the neck
-    ctx.save();
-    ctx.translate(-14.2, -5.2);
-    ctx.rotate(-0.32);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 5.6, 4.6, 0, 0, TAU);
-    ctx.fillStyle = '#ff5a42';
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-2.4, -1.6);
-    ctx.quadraticCurveTo(-0.4, -2.6, 1.8, -1.8);
-    ctx.strokeStyle = 'rgba(255,180,140,0.55)';
-    ctx.lineWidth = 1.3;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.restore();
+    c.save();
+    c.translate(-14.2, -5.2);
+    c.rotate(-0.32);
+    c.beginPath();
+    c.ellipse(0, 0, 5.6, 4.6, 0, 0, TAU);
+    c.fillStyle = ch.scarfKnot;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 2.4;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-2.4, -1.6);
+    c.quadraticCurveTo(-0.4, -2.6, 1.8, -1.8);
+    c.strokeStyle = ch.scarfKnotHi;
+    c.lineWidth = 1.3;
+    c.lineCap = 'round';
+    c.stroke();
+    c.restore();
 
-    ctx.restore();
+    c.restore();
+  }
+
+  function drawBird() {
+    let by = bird.y;
+    if (state === 'ready') by = birdBaseY() + Math.sin(bgTime * 2.6) * 7 * u;
+    const vy = state === 'playing' || state === 'dying' ? bird.vy : 0;
+    paintBird(ctx, currentCharacter(), {
+      x: birdX, y: by, rot: bird.rot, vy, wingKick: bird.wingKick,
+      t: bgTime, state, scale: u
+    });
+  }
+
+  function paintCharacterAvatar(canvasEl, ch) {
+    const c = canvasEl.getContext('2d');
+    if (!c) return;
+    const size = canvasEl.width;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, size, size);
+    paintBird(c, ch, {
+      x: size * 0.633,
+      y: size * 0.58,
+      rot: -0.08,
+      vy: 0,
+      wingKick: 0.32,
+      t: 1.35,
+      state: 'ready',
+      scale: size / 98
+    });
+  }
+
+  function paintCharacterAvatars() {
+    for (const canvasEl of dom.charAvatars) {
+      const ch = CHARACTERS.find((item) => item.id === canvasEl.dataset.char) || CHARACTERS[0];
+      paintCharacterAvatar(canvasEl, ch);
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -2335,6 +2503,14 @@
       return;
     }
 
+    if (code === 'KeyC') {
+      if (state === 'ready' || state === 'gameover') {
+        e.preventDefault();
+        selectCharacter(selectedCharacter + 1);
+      }
+      return;
+    }
+
     if (code === 'KeyR') {
       if (state === 'gameover' || state === 'paused') {
         e.preventDefault();
@@ -2359,6 +2535,14 @@
     window.addEventListener('resize', handleResize);
 
     dom.playBtn.addEventListener('click', () => { Sound.ensure(); startGame(); });
+    for (const chip of dom.charChips) {
+      chip.addEventListener('click', () => {
+        Sound.ensure();
+        const index = CHARACTERS.findIndex((ch) => ch.id === chip.dataset.char);
+        if (index >= 0) selectCharacter(index);
+        chip.blur();
+      });
+    }
     dom.retryBtn.addEventListener('click', () => { Sound.ensure(); startGame(); });
     dom.homeBtn.addEventListener('click', () => { Sound.click(); goHome(); });
     dom.pauseBtn.addEventListener('click', () => { Sound.ensure(); Sound.click(); pauseGame(); });
@@ -2383,6 +2567,9 @@
     getState() {
       return {
         state, score, best, isNewBest, muted,
+        character: currentCharacter().id,
+        characterIndex: selectedCharacter,
+        characters: CHARACTERS.map((ch) => ch.id),
         W, H, u, groundY, groundH, birdX,
         bird: { x: birdX, y: bird.y, vy: bird.vy, rot: bird.rot, grounded: bird.grounded },
         pipes: pipes.map((p) => ({ x: p.x, gapTop: p.gapTop, gapBottom: p.gapBottom, gapH: p.gapH, scored: p.scored })),
@@ -2403,6 +2590,8 @@
     dom.soundBtn.setAttribute('aria-pressed', String(muted));
     dom.soundBtn.setAttribute('aria-label', muted ? 'Unmute sound (M)' : 'Mute sound (M)');
     dom.soundBtn.title = muted ? 'Sound muted (M)' : 'Sound on (M)';
+    syncCharacterUI();
+    paintCharacterAvatars();
     syncBestUI();
     dom.finalBest.textContent = String(best);
     setChapterLabel(0);
