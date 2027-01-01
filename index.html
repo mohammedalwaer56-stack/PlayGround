@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2b2358">
+  <meta name="description" content="Flappy Bird — a hand-crafted, golden-hour endless flyer. Tap, click, or press Space to flap through the emerald pipes.">
+  <title>Flappy Bird — A Golden Hour Flight</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-state="ready" data-muted="false">
+  <main id="app">
+    <canvas id="game" role="img" aria-label="Flappy Bird game world: a round golden bird flying between tall emerald pipes at sunset."></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="top-left">
+        <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game (P)" title="Pause (P)" hidden>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.8" y="4.8" width="4.3" height="14.4" rx="1.6"/><rect x="13.9" y="4.8" width="4.3" height="14.4" rx="1.6"/></svg>
+        </button>
+      </div>
+      <div class="top-right">
+        <div class="best-chip" id="bestChip" title="Personal best">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.4 2.9 6 6.6.9-4.8 4.6 1.2 6.6-5.9-3.1-5.9 3.1 1.2-6.6L2.5 9.3l6.6-.9 2.9-6Z"/></svg>
+          <span class="best-label">BEST</span>
+          <strong id="bestTop">0</strong>
+        </div>
+        <button id="soundBtn" class="icon-btn" type="button" aria-label="Mute sound (M)" aria-pressed="false" title="Sound on/off (M)">
+          <svg class="icon-sound-on" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M4 9.4h3.1L12 5.3c.7-.5 1.6-.1 1.6.8v11.8c0 .9-.9 1.3-1.6.8l-4.9-4.1H4a1.2 1.2 0 0 1-1.2-1.2v-2.8A1.2 1.2 0 0 1 4 9.4Z"/>
+            <path d="M16.2 8.8a4.6 4.6 0 0 1 0 6.4M18.9 6.3a8.2 8.2 0 0 1 0 11.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M4 9.4h3.1L12 5.3c.7-.5 1.6-.1 1.6.8v11.8c0 .9-.9 1.3-1.6.8l-4.9-4.1H4a1.2 1.2 0 0 1-1.2-1.2v-2.8A1.2 1.2 0 0 1 4 9.4Z"/>
+            <path d="m16.6 9.2 4.7 5.6M21.3 9.2l-4.7 5.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="hud" class="hud" hidden>
+      <div id="score" class="score" aria-hidden="true">0</div>
+      <div class="chapter-tag"><span class="dot"></span><span id="chapterLabel">GOLDEN HOUR</span></div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <section id="startScreen" class="screen start-screen" aria-label="Flappy Bird title screen">
+      <div class="hero">
+        <div class="eyebrow">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.8c.8 5.8 3.4 8.4 9.2 9.2-5.8.8-8.4 3.4-9.2 9.2-.8-5.8-3.4-8.4-9.2-9.2 5.8-.8 8.4-3.4 9.2-9.2Z"/></svg>
+          A golden hour flight
+        </div>
+        <div class="logo-wrap">
+          <span class="logo-spark logo-spark-a" aria-hidden="true">✦</span>
+          <span class="logo-spark logo-spark-b" aria-hidden="true">✦</span>
+          <h1 class="logo" aria-label="Flappy Bird">
+            <span class="logo-flappy">Flappy</span>
+            <span class="logo-bird">Bird</span>
+          </h1>
+          <svg class="logo-swash" viewBox="0 0 240 26" fill="none" aria-hidden="true">
+            <path d="M7 15.5C46 3.5 104 25 233 7.5" stroke="#1e2b4a" stroke-width="10" stroke-linecap="round"/>
+            <path d="M7 13.5C46 1.5 104 23 233 5.5" stroke="#ff6a45" stroke-width="5.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <p class="tagline">One tiny bird. A sky full of pipes.</p>
+      </div>
+
+      <div class="start-actions">
+        <button id="playBtn" class="btn btn-primary btn-play" type="button">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8.4 5.3v13.4c0 .9 1 1.5 1.8 1l10.2-6.7c.7-.5.7-1.5 0-2L10.2 4.3c-.8-.5-1.8.1-1.8 1Z"/></svg>
+          </span>
+          <span class="btn-label">Start flying</span>
+        </button>
+        <p class="hint"><kbd>Space</kbd><span>or</span><kbd>Click / Tap</kbd><span>to flap</span></p>
+      </div>
+    </section>
+
+    <section id="gameOver" class="screen gameover-screen" hidden>
+      <div class="card card-result" role="dialog" aria-modal="true" aria-labelledby="goTitle">
+        <div class="ribbon" id="goTitle">Flight over</div>
+        <span class="card-spark card-spark-a" aria-hidden="true">✦</span>
+        <span class="card-spark card-spark-b" aria-hidden="true">✦</span>
+        <div id="newBest" class="new-best" hidden><span>★</span> New personal best <span>★</span></div>
+        <div class="result-grid">
+          <div class="result-tile">
+            <span class="tile-label">Score</span>
+            <strong id="finalScore">0</strong>
+          </div>
+          <div class="result-tile result-best">
+            <span class="tile-label">Best</span>
+            <strong id="finalBest">0</strong>
+          </div>
+        </div>
+        <div class="medal-row" id="medalRow" data-tier="rookie">
+          <div class="medal-wrap" aria-hidden="true">
+            <span class="medal-ribbon left"></span>
+            <span class="medal-ribbon right"></span>
+            <span class="medal" id="medalIcon">★</span>
+          </div>
+          <div class="medal-copy">
+            <strong id="medalTitle">Rookie pilot</strong>
+            <span id="medalText">Every ace starts with a single flap.</span>
+          </div>
+        </div>
+        <button id="retryBtn" class="btn btn-primary btn-retry" type="button">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1"/><path d="M19.5 4.4v4.8h-4.8"/></svg>
+          </span>
+          <span class="btn-label">Fly again</span>
+        </button>
+        <div class="card-footer">
+          <span><kbd>Space</kbd> to retry</span>
+          <button id="homeBtn" class="text-btn" type="button">Back to title</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="pauseOverlay" class="screen pause-screen" hidden>
+      <div class="card card-pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+        <div class="pause-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.8" y="4.8" width="4.3" height="14.4" rx="1.6"/><rect x="13.9" y="4.8" width="4.3" height="14.4" rx="1.6"/></svg>
+        </div>
+        <h2 class="pause-title" id="pauseTitle">Paused</h2>
+        <p class="pause-sub">Take a breath. The pipes will wait.</p>
+        <button id="resumeBtn" class="btn btn-primary" type="button">Resume flight</button>
+        <div class="pause-actions">
+          <button id="restartFromPause" class="btn btn-ghost" type="button">Restart</button>
+          <button id="homeFromPause" class="btn btn-ghost" type="button">Quit</button>
+        </div>
+      </div>
+    </section>
+
+    <p id="liveStatus" class="sr-only" aria-live="polite"></p>
+  </main>
+  <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#1e2b4a;color:#fff8e8;font-family:sans-serif;z-index:99;padding:24px;text-align:center">Flappy Bird needs JavaScript enabled to fly. Please turn it on and reload.</p></noscript>
+  <script src="game.js" defer></script>
+</body>
+</html>
