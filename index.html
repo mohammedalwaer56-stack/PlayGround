@@ -18,14 +18,11 @@
 
     <header class="topbar">
       <div class="top-left">
-        <div id="charPicker" class="char-picker" role="group" aria-label="Choose your bird" title="Change bird (C)">
-          <button class="char-chip is-active" type="button" data-char="sunny" aria-pressed="true" aria-label="Choose Sunny, the golden finch">
-            <span class="char-avatar-wrap"><canvas class="char-avatar" width="128" height="128" data-char="sunny" aria-hidden="true"></canvas></span>
-            <span class="char-name">Sunny</span>
-          </button>
-          <button class="char-chip" type="button" data-char="breezy" aria-pressed="false" aria-label="Choose Breezy, the blue jay">
-            <span class="char-avatar-wrap"><canvas class="char-avatar" width="128" height="128" data-char="breezy" aria-hidden="true"></canvas></span>
-            <span class="char-name">Breezy</span>
+        <div id="charPicker" class="char-picker" role="group" aria-label="Current bird">
+          <button id="charCycleBtn" class="char-chip is-active" type="button" title="Change bird (C)" aria-label="Change bird">
+            <span class="char-avatar-wrap"><canvas id="charPickerAvatar" class="char-avatar" width="128" height="128" aria-hidden="true"></canvas></span>
+            <span class="char-name" id="charPickerName">Sunny</span>
+            <svg class="char-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14m0 0-3.5-3.5M18 8l-3.5 3.5M20 16H6m0 0 3.5-3.5M6 16l3.5 3.5"/></svg>
           </button>
         </div>
         <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game (P)" title="Pause (P)" hidden>
@@ -38,6 +35,20 @@
           <span class="best-label">BEST</span>
           <strong id="bestTop">0</strong>
         </div>
+        <div class="coin-chip" id="coinChip" title="Pipe coins — earn 1 for every pipe pair you pass">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.2" fill="#ffd23f" stroke="#1e2b4a" stroke-width="2"/>
+            <circle cx="12" cy="12" r="5.6" fill="none" stroke="#e08b16" stroke-width="1.4" opacity="0.7"/>
+            <path d="m12 7.4 1.35 2.75 3.05.43-2.2 2.15.52 3.02L12 14.34l-2.72 1.41.52-3.02-2.2-2.15 3.05-.43L12 7.4Z" fill="#fff6c8"/>
+          </svg>
+          <strong id="coinCount">25</strong>
+        </div>
+        <button id="shopBtn" class="icon-btn shop-btn" type="button" aria-label="Open feather shop" title="Feather shop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5.5 8.5h13l1 11.2a1.5 1.5 0 0 1-1.5 1.6H6a1.5 1.5 0 0 1-1.5-1.6l1-11.2Z"/>
+            <path d="M8.7 8.5V7a3.3 3.3 0 0 1 6.6 0v1.5"/>
+          </svg>
+        </button>
         <button id="soundBtn" class="icon-btn" type="button" aria-label="Mute sound (M)" aria-pressed="false" title="Sound on/off (M)">
           <svg class="icon-sound-on" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M4 9.4h3.1L12 5.3c.7-.5 1.6-.1 1.6.8v11.8c0 .9-.9 1.3-1.6.8l-4.9-4.1H4a1.2 1.2 0 0 1-1.2-1.2v-2.8A1.2 1.2 0 0 1 4 9.4Z"/>
@@ -100,6 +111,7 @@
           <div class="result-tile">
             <span class="tile-label">Score</span>
             <strong id="finalScore">0</strong>
+            <span id="flightCoins" class="tile-coins" title="Coins earned this flight">+0</span>
           </div>
           <div class="result-tile result-best">
             <span class="tile-label">Best</span>
@@ -127,6 +139,38 @@
           <span><kbd>Space</kbd> to retry</span>
           <button id="homeBtn" class="text-btn" type="button">Back to title</button>
         </div>
+      </div>
+    </section>
+
+    <section id="shopOverlay" class="shop-screen" hidden aria-labelledby="shopTitle">
+      <div class="shop-panel" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+        <header class="shop-head">
+          <div class="shop-title-wrap">
+            <span class="shop-kicker">Feather market</span>
+            <h2 id="shopTitle" class="shop-title">Shop</h2>
+          </div>
+          <div class="shop-head-right">
+            <div class="coin-chip shop-balance" id="shopCoinChip" title="Your coins">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.2" fill="#ffd23f" stroke="#1e2b4a" stroke-width="2"/>
+                <circle cx="12" cy="12" r="5.6" fill="none" stroke="#e08b16" stroke-width="1.4" opacity="0.7"/>
+                <path d="m12 7.4 1.35 2.75 3.05.43-2.2 2.15.52 3.02L12 14.34l-2.72 1.41.52-3.02-2.2-2.15 3.05-.43L12 7.4Z" fill="#fff6c8"/>
+              </svg>
+              <strong id="shopCoins">25</strong>
+            </div>
+            <button id="shopCloseBtn" class="icon-btn shop-close" type="button" aria-label="Close shop" title="Close (Esc)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="shop-tabs" role="tablist" aria-label="Shop categories">
+          <button class="shop-tab is-active" type="button" role="tab" aria-selected="true" data-shop-tab="bird">Birds</button>
+          <button class="shop-tab" type="button" role="tab" aria-selected="false" data-shop-tab="environment">Environments</button>
+          <button class="shop-tab" type="button" role="tab" aria-selected="false" data-shop-tab="map">Maps</button>
+        </div>
+        <p id="shopNotice" class="shop-notice" role="status" aria-live="polite"></p>
+        <div id="shopGrid" class="shop-grid" role="tabpanel" aria-live="polite"></div>
+        <p class="shop-foot">Earn <strong>1 coin</strong> every time you cross between two pipes.</p>
       </div>
     </section>
 

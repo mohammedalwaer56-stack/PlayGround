@@ -87,13 +87,15 @@
 
   const CHAPTER_NAMES = ['GOLDEN HOUR', 'STARLIT NIGHT', 'MORNING FLIGHT'];
 
-  const PALETTES = PALETTE_DEFS.map((def) => {
+  function makePalette(def) {
     const out = {};
     for (const key of COLOR_KEYS) out[key] = hexToRgb(def[key]);
     for (const key of NUMBER_KEYS) out[key] = def[key];
     out.name = def.name;
     return out;
-  });
+  }
+
+  const PALETTES = PALETTE_DEFS.map(makePalette);
 
   function paletteForScore(value) {
     const f = Math.max(0, value) / 10;
@@ -110,6 +112,81 @@
     return out;
   }
 
+  const ENVIRONMENTS = [
+    {
+      id: 'golden',
+      name: 'Golden Cycle',
+      kind: 'Classic skies',
+      price: 0,
+      desc: 'Golden hour rolls into starlit night and bright morning as you score.',
+      cycle: true,
+      paletteDef: PALETTE_DEFS[0],
+      palette: null
+    },
+    {
+      id: 'sakura',
+      name: 'Sakura Drift',
+      kind: 'Sky theme',
+      price: 35,
+      desc: 'A soft blush sunset wrapped in cherry-pink clouds.',
+      cycle: false,
+      paletteDef: {
+        name: 'SAKURA DRIFT',
+        night: 0.02,
+        sky0: '#332457', sky1: '#8b4c82', sky2: '#ef8da3', sky3: '#ffd8c8',
+        sunCore: '#fff7e8', sunGlow: '#ffb3a0', sunXR: 0.72, sunYR: 0.72, sunR: 56,
+        far: '#a2759f', mid: '#74558a', near: '#493362',
+        cloud: '#ffe2de', cloudShade: '#e5a4b4', cloudAlpha: 0.8,
+        grassLight: '#9bd18e', grassDark: '#4b8a6d',
+        sandLight: '#f5d4b4', sandDark: '#dba990', stripe: '#e7bda9', pebble: '#c99682'
+      }
+    },
+    {
+      id: 'aurora',
+      name: 'Aurora Night',
+      kind: 'Sky theme',
+      price: 60,
+      desc: 'Glowing emerald aurora ribbons over a quiet midnight valley.',
+      cycle: false,
+      aurora: true,
+      paletteDef: {
+        name: 'AURORA NIGHT',
+        night: 1,
+        sky0: '#04111f', sky1: '#0a2d3c', sky2: '#12545c', sky3: '#3fb596',
+        sunCore: '#effff9', sunGlow: '#66f0c1', sunXR: 0.76, sunYR: 0.26, sunR: 42,
+        far: '#1f4a5a', mid: '#143747', near: '#092233',
+        cloud: '#a9e8dd', cloudShade: '#4f8b8f', cloudAlpha: 0.28,
+        grassLight: '#4bb89a', grassDark: '#1f5d60',
+        sandLight: '#b8d3d7', sandDark: '#8199a6', stripe: '#9db6bd', pebble: '#738c99'
+      }
+    },
+    {
+      id: 'ember',
+      name: 'Ember Dusk',
+      kind: 'Sky theme',
+      price: 85,
+      desc: 'A fiery desert sunset with amber clouds and rose mountains.',
+      cycle: false,
+      paletteDef: {
+        name: 'EMBER DUSK',
+        night: 0.05,
+        sky0: '#33122f', sky1: '#742444', sky2: '#d24d3d', sky3: '#ffb15e',
+        sunCore: '#fff1b8', sunGlow: '#ff7d48', sunXR: 0.63, sunYR: 0.7, sunR: 64,
+        far: '#9b4f52', mid: '#6c3249', near: '#401e36',
+        cloud: '#ffd1a7', cloudShade: '#e18769', cloudAlpha: 0.72,
+        grassLight: '#d8a85d', grassDark: '#99663b',
+        sandLight: '#f5c68d', sandDark: '#d99e64', stripe: '#e6af75', pebble: '#c68a55'
+      }
+    }
+  ].map((env) => {
+    const palette = env.cycle ? null : makePalette(env.paletteDef);
+    return {
+      ...env,
+      palette,
+      previewPalette: palette || PALETTES[0]
+    };
+  });
+
   /* ------------------------------------------------------------------------
      DOM references
      ------------------------------------------------------------------------ */
@@ -122,8 +199,19 @@
     soundBtn: document.getElementById('soundBtn'),
     pauseBtn: document.getElementById('pauseBtn'),
     charPicker: document.getElementById('charPicker'),
-    charChips: Array.from(document.querySelectorAll('.char-chip')),
-    charAvatars: Array.from(document.querySelectorAll('.char-avatar')),
+    charCycleBtn: document.getElementById('charCycleBtn'),
+    charPickerAvatar: document.getElementById('charPickerAvatar'),
+    charPickerName: document.getElementById('charPickerName'),
+    coinChip: document.getElementById('coinChip'),
+    coinCount: document.getElementById('coinCount'),
+    shopBtn: document.getElementById('shopBtn'),
+    shopOverlay: document.getElementById('shopOverlay'),
+    shopCloseBtn: document.getElementById('shopCloseBtn'),
+    shopCoins: document.getElementById('shopCoins'),
+    shopTabs: Array.from(document.querySelectorAll('.shop-tab')),
+    shopGrid: document.getElementById('shopGrid'),
+    shopNotice: document.getElementById('shopNotice'),
+    flightCoins: document.getElementById('flightCoins'),
     hud: document.getElementById('hud'),
     score: document.getElementById('score'),
     chapterLabel: document.getElementById('chapterLabel'),
@@ -150,12 +238,19 @@
   const BEST_KEY = 'flappyBird.best';
   const MUTED_KEY = 'flappyBird.muted';
   const CHARACTER_KEY = 'flappyBird.character';
+  const ENVIRONMENT_KEY = 'flappyBird.environment';
+  const MAP_KEY = 'flappyBird.map';
+  const COINS_KEY = 'flappyBird.coins';
+  const OWNED_KEY = 'flappyBird.owned';
+  const STARTING_COINS = 25;
 
   const CHARACTERS = [
     {
       id: 'sunny',
       name: 'Sunny',
       kind: 'Golden finch',
+      price: 0,
+      desc: 'The original golden finch with a flame-red scarf.',
       ink: '#3b2418',
       body: ['#fff08c', '#ffd24a', '#ff9a2c'],
       belly: 'rgba(255,244,207,0.92)',
@@ -183,11 +278,14 @@
       id: 'breezy',
       name: 'Breezy',
       kind: 'Blue jay',
+      price: 0,
+      desc: 'A bright blue jay with sky-high energy.',
       ink: '#172343',
       body: ['#e4f7ff', '#74c0f5', '#2b6fd2'],
       belly: 'rgba(240,251,255,0.95)',
       cheek: 'rgba(255,116,116,0.26)',
       facePatch: true,
+      facePatchColor: 'rgba(244,252,255,0.8)',
       wing: ['#c9efff', '#62b4f4', '#2c71d1'],
       wingLine: 'rgba(16,50,116,0.42)',
       wingBars: 'rgba(247,253,255,0.86)',
@@ -205,6 +303,128 @@
       feathers: ['#aee4ff', '#5db3f2', '#2c70d0', '#f4fbff'],
       spark: ['#bfe8ff', '#f6fcff', '#64b6f4'],
       pitch: 1.12
+    },
+    {
+      id: 'rosie',
+      name: 'Rosie',
+      kind: 'Scarlet robin',
+      price: 25,
+      desc: 'A bold little robin in a berry-red coat and mint scarf.',
+      ink: '#3a1b23',
+      body: ['#ffe0c2', '#ff8a68', '#d63b4a'],
+      belly: 'rgba(255,241,226,0.94)',
+      cheek: 'rgba(255,140,120,0.3)',
+      facePatch: true,
+      facePatchColor: 'rgba(255,245,230,0.84)',
+      wing: ['#ffe3c8', '#ff956b', '#d94a49'],
+      wingLine: 'rgba(120,32,34,0.42)',
+      wingBars: 'rgba(255,247,228,0.78)',
+      tail: ['#ff9068', '#d74247'],
+      crest: ['#ffc46b', '#e84a3e'],
+      crestStyle: 'swept',
+      eyeWhite: '#fffdf6',
+      beakLower: '#c9791f',
+      beakUpper: ['#ffe08a', '#ffa62e'],
+      beakHighlight: 'rgba(255,251,223,0.72)',
+      scarf: ['#5de0c0', '#26a891'],
+      scarfInk: '#17483f',
+      scarfKnot: '#5de0c0',
+      scarfKnotHi: 'rgba(214,255,246,0.66)',
+      feathers: ['#ffb09a', '#ff765c', '#d63d48', '#fff0e2'],
+      spark: ['#ffd1c2', '#fff3e8', '#ff8a70'],
+      pitch: 1.06
+    },
+    {
+      id: 'sprout',
+      name: 'Sprout',
+      kind: 'Emerald parrot',
+      price: 45,
+      desc: 'A leafy green flyer with a sunny yellow crown and coral scarf.',
+      ink: '#163323',
+      body: ['#f1ffa8', '#7fd86a', '#1e9a5a'],
+      belly: 'rgba(250,255,220,0.92)',
+      cheek: 'rgba(255,140,90,0.32)',
+      facePatch: false,
+      wing: ['#e3ff9a', '#6ed06f', '#1d9b59'],
+      wingLine: 'rgba(17,92,52,0.42)',
+      wingBars: 'rgba(255,247,170,0.7)',
+      tail: ['#ffd95a', '#f0a52e'],
+      crest: ['#fff07a', '#ffb72e'],
+      crestStyle: 'spiky',
+      eyeWhite: '#fffef4',
+      beakLower: '#c86a1d',
+      beakUpper: ['#ffe07f', '#ff9f2e'],
+      beakHighlight: 'rgba(255,251,223,0.72)',
+      scarf: ['#ff7f6e', '#e34b4b'],
+      scarfInk: '#5b1f1f',
+      scarfKnot: '#ff7f6e',
+      scarfKnotHi: 'rgba(255,220,212,0.66)',
+      feathers: ['#b6ee82', '#6dd06b', '#ffd95a', '#f6ffe0'],
+      spark: ['#e6ff9e', '#fbffe8', '#ffd55a'],
+      pitch: 1.2
+    },
+    {
+      id: 'luna',
+      name: 'Luna',
+      kind: 'Violet owl',
+      price: 70,
+      desc: 'A dreamy night owl with a starry lavender coat and golden scarf.',
+      ink: '#211a3d',
+      body: ['#f0e6ff', '#b79cf2', '#6d4cc9'],
+      belly: 'rgba(250,242,255,0.94)',
+      cheek: 'rgba(255,150,190,0.3)',
+      facePatch: true,
+      facePatchColor: 'rgba(252,244,255,0.82)',
+      wing: ['#e6d7ff', '#a98aef', '#6f4bc6'],
+      wingLine: 'rgba(50,26,110,0.42)',
+      wingBars: 'rgba(255,248,255,0.68)',
+      tail: ['#a88cf0', '#6544c0'],
+      crest: ['#d9c2ff', '#7d59d6'],
+      crestStyle: 'fluff',
+      eyeWhite: '#fffdf6',
+      beakLower: '#b0681e',
+      beakUpper: ['#ffe18a', '#ffad35'],
+      beakHighlight: 'rgba(255,250,220,0.7)',
+      scarf: ['#ffd764', '#e9a02b'],
+      scarfInk: '#5e4010',
+      scarfKnot: '#ffd764',
+      scarfKnotHi: 'rgba(255,246,200,0.68)',
+      feathers: ['#d9c6ff', '#b092f0', '#7250cb', '#f8f1ff'],
+      spark: ['#e4d4ff', '#fbf7ff', '#b89bf5'],
+      pitch: 0.94
+    }
+  ];
+
+  const MAPS = [
+    {
+      id: 'valley',
+      name: 'Pine Valley',
+      kind: 'Scenery',
+      price: 0,
+      desc: 'Rolling ridges, pine forests and sunny wildflowers.',
+      scenery: 'pine',
+      ambient: null,
+      flower: ['#fff1c2', '#ffb733']
+    },
+    {
+      id: 'blossom',
+      name: 'Blossom Grove',
+      kind: 'Scenery',
+      price: 45,
+      desc: 'Candy-pink blossom trees and petals drifting on the breeze.',
+      scenery: 'blossom',
+      ambient: 'petals',
+      flower: ['#fff0f6', '#ff8fb8']
+    },
+    {
+      id: 'bamboo',
+      name: 'Bamboo Lagoon',
+      kind: 'Scenery',
+      price: 70,
+      desc: 'Emerald bamboo groves with leaves tumbling through the air.',
+      scenery: 'bamboo',
+      ambient: 'leaves',
+      flower: ['#f4ffe0', '#ffd45a']
     }
   ];
 
@@ -223,12 +443,66 @@
     try { localStorage.setItem(key, String(value)); } catch (err) { /* private mode etc. */ }
   }
 
+  function readText(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : raw;
+    } catch (err) {
+      return fallback;
+    }
+  }
+
+  function readJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed === null ? fallback : parsed;
+    } catch (err) {
+      return fallback;
+    }
+  }
+
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FIXED_STEP = 1 / 120;
 
+  function loadOwnedSet(items, saved) {
+    const set = new Set(items.filter((item) => item.price === 0).map((item) => item.id));
+    if (Array.isArray(saved)) {
+      for (const id of saved) {
+        if (items.some((item) => item.id === id)) set.add(id);
+      }
+    }
+    return set;
+  }
+
+  const SHOP_CATEGORIES = { bird: CHARACTERS, environment: ENVIRONMENTS, map: MAPS };
+  const savedOwned = readJSON(OWNED_KEY, {});
+  const owned = {
+    bird: loadOwnedSet(CHARACTERS, savedOwned && savedOwned.bird),
+    environment: loadOwnedSet(ENVIRONMENTS, savedOwned && savedOwned.environment),
+    map: loadOwnedSet(MAPS, savedOwned && savedOwned.map)
+  };
+
+  function persistOwned() {
+    writeStore(OWNED_KEY, JSON.stringify({
+      bird: Array.from(owned.bird),
+      environment: Array.from(owned.environment),
+      map: Array.from(owned.map)
+    }));
+  }
+
   let best = clamp(readNumber(BEST_KEY, 0), 0, 999999);
   let muted = readNumber(MUTED_KEY, 0) === 1;
+  let coins = clamp(readNumber(COINS_KEY, STARTING_COINS), 0, 999999);
   let selectedCharacter = clamp(readNumber(CHARACTER_KEY, 0), 0, CHARACTERS.length - 1);
+  if (!owned.bird.has(CHARACTERS[selectedCharacter].id)) {
+    selectedCharacter = Math.max(0, CHARACTERS.findIndex((ch) => owned.bird.has(ch.id)));
+  }
+  let selectedEnvironment = ENVIRONMENTS.findIndex((env) => env.id === readText(ENVIRONMENT_KEY, 'golden'));
+  if (selectedEnvironment < 0 || !owned.environment.has(ENVIRONMENTS[selectedEnvironment].id)) selectedEnvironment = 0;
+  let selectedMap = MAPS.findIndex((map) => map.id === readText(MAP_KEY, 'valley'));
+  if (selectedMap < 0 || !owned.map.has(MAPS[selectedMap].id)) selectedMap = 0;
 
   /* ------------------------------------------------------------------------
      Gameplay constants (all in "design units", multiplied by u at use)
@@ -284,6 +558,7 @@
   let score = 0;
   let bestAtStart = best;
   let isNewBest = false;
+  let flightCoins = 0;
   let dieTimer = 0;
   let dieCause = '';
   let bgTime = 0;
@@ -295,6 +570,9 @@
   let paletteCache = null;
   let pipes = [];
   let particles = [];
+  let shopOpen = false;
+  let shopTab = 'bird';
+  let shopLastFocus = null;
 
   const bird = {
     y: 0,
@@ -313,12 +591,24 @@
     return CHARACTERS[selectedCharacter] || CHARACTERS[0];
   }
 
+  function currentEnvironment() {
+    return ENVIRONMENTS[selectedEnvironment] || ENVIRONMENTS[0];
+  }
+
+  function currentMap() {
+    return MAPS[selectedMap] || MAPS[0];
+  }
+
   function currentPalette() {
-    if (paletteScore !== score || !paletteCache) {
-      paletteCache = paletteForScore(score);
-      paletteScore = score;
+    const env = currentEnvironment();
+    if (env.cycle) {
+      if (paletteScore !== score || !paletteCache) {
+        paletteCache = paletteForScore(score);
+        paletteScore = score;
+      }
+      return paletteCache;
     }
-    return paletteCache;
+    return env.palette;
   }
 
   function syncBodyState() {
@@ -328,17 +618,42 @@
   function syncCharacterUI() {
     const ch = currentCharacter();
     dom.body.dataset.character = ch.id;
-    for (const btn of dom.charChips) {
-      const active = btn.dataset.char === ch.id;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
+    dom.charPickerName.textContent = ch.name;
+    dom.charCycleBtn.setAttribute('aria-label', 'Current bird: ' + ch.name + '. Change bird');
+    dom.charCycleBtn.title = 'Change bird (C)';
+    paintCharacterAvatars();
+  }
+
+  function syncCoinUI(pop) {
+    dom.coinCount.textContent = String(coins);
+    dom.shopCoins.textContent = String(coins);
+    if (pop) {
+      dom.coinChip.classList.remove('pop');
+      void dom.coinChip.offsetWidth;
+      dom.coinChip.classList.add('pop');
     }
+  }
+
+  function addCoins(amount) {
+    if (!amount) return;
+    coins = clamp(coins + amount, 0, 999999);
+    writeStore(COINS_KEY, coins);
+    syncCoinUI(amount > 0);
+  }
+
+  function ownedCharacterIndexes() {
+    const list = [];
+    for (let i = 0; i < CHARACTERS.length; i++) {
+      if (owned.bird.has(CHARACTERS[i].id)) list.push(i);
+    }
+    return list;
   }
 
   function selectCharacter(index, opts = {}) {
     if (state === 'playing' || state === 'dying' || state === 'paused') return;
     const count = CHARACTERS.length;
     const next = ((index % count) + count) % count;
+    if (!owned.bird.has(CHARACTERS[next].id)) return;
     if (next === selectedCharacter) return;
     selectedCharacter = next;
     const ch = currentCharacter();
@@ -350,6 +665,31 @@
       Sound.switchBird();
     }
     dom.liveStatus.textContent = 'Flyer changed to ' + ch.name + ', the ' + ch.kind.toLowerCase() + '.';
+  }
+
+  function cycleCharacter(direction = 1) {
+    const list = ownedCharacterIndexes();
+    if (list.length <= 1) {
+      Sound.ensure();
+      Sound.deny();
+      dom.liveStatus.textContent = 'You have one bird. Visit the shop to adopt more.';
+      return;
+    }
+    const pos = Math.max(0, list.indexOf(selectedCharacter));
+    selectCharacter(list[(pos + direction + list.length) % list.length]);
+  }
+
+  function setChapterLabel(index) {
+    const env = currentEnvironment();
+    dom.chapterLabel.textContent = env.cycle ? CHAPTER_NAMES[((index % 3) + 3) % 3] : env.paletteDef.name;
+  }
+
+  function syncThemeUI() {
+    const env = currentEnvironment();
+    const map = currentMap();
+    dom.body.dataset.environment = env.id;
+    dom.body.dataset.map = map.id;
+    setChapterLabel(0);
   }
 
   function setBest(value) {
@@ -500,6 +840,22 @@
     switchBird() {
       this.tone(620, 0.09, { type: 'triangle', vol: 0.075, slide: 920 });
       this.tone(1040, 0.13, { type: 'sine', vol: 0.06, delay: 0.065, slide: 1320 });
+    },
+
+    coin() {
+      this.tone(1318.51, 0.09, { type: 'sine', vol: 0.045 });
+      this.tone(1760, 0.12, { type: 'sine', vol: 0.03, delay: 0.055 });
+    },
+
+    purchase() {
+      [659.25, 880, 1108.73, 1318.51].forEach((f, i) => {
+        this.tone(f, 0.16, { type: 'triangle', vol: 0.085, delay: i * 0.06 });
+      });
+    },
+
+    deny() {
+      this.tone(220, 0.11, { type: 'square', vol: 0.035, slide: 170 });
+      this.tone(180, 0.13, { type: 'square', vol: 0.03, delay: 0.09, slide: 140 });
     }
   };
 
@@ -659,6 +1015,13 @@
       x: birdX + 25 * u, y: bird.y - 24 * u,
       vx: 30 * u, vy: -64 * u, drag: 1.1,
       life: 0.86, maxLife: 0.86, size: Math.max(24, 35 * u)
+    });
+    addParticle({
+      type: 'text', layer: 'front', text: '+1 coin',
+      x: birdX + 25 * u, y: bird.y - 3 * u,
+      vx: 30 * u, vy: -38 * u, drag: 1.1,
+      life: 0.96, maxLife: 0.96, size: Math.max(15, 19 * u),
+      fill: '#ffe36e', stroke: '#6b3d12', strokeRatio: 0.28
     });
   }
 
@@ -870,33 +1233,37 @@
     dom.score.classList.add('pop');
   }
 
-  function setChapterLabel(index) {
-    dom.chapterLabel.textContent = CHAPTER_NAMES[((index % 3) + 3) % 3];
-  }
-
   function registerScore(pipe) {
     score += 1;
+    flightCoins += 1;
+    addCoins(1);
     dom.score.textContent = String(score);
     popScore();
     emitScoreBurst(pipe);
 
-    const prevChapter = Math.floor((score - 1) / 10);
-    const newChapter = Math.floor(score / 10);
-    if (newChapter > prevChapter) {
-      const chapter = newChapter % 3;
-      setChapterLabel(chapter);
-      showToast('✦ ' + CHAPTER_NAMES[chapter] + ' ✦', 2300);
-      Sound.score(score);
-      Sound.chapter();
+    const env = currentEnvironment();
+    if (env.cycle) {
+      const prevChapter = Math.floor((score - 1) / 10);
+      const newChapter = Math.floor(score / 10);
+      if (newChapter > prevChapter) {
+        const chapter = newChapter % 3;
+        setChapterLabel(chapter);
+        showToast('✦ ' + CHAPTER_NAMES[chapter] + ' ✦', 2300);
+        Sound.score(score);
+        Sound.chapter();
+      } else {
+        Sound.score(score);
+      }
     } else {
       Sound.score(score);
     }
+    Sound.coin();
 
     if (score > best) {
       if (score > bestAtStart) isNewBest = true;
       setBest(score);
     }
-    dom.liveStatus.textContent = 'Score ' + score;
+    dom.liveStatus.textContent = 'Score ' + score + '. ' + coins + ' coins.';
   }
 
   function medalFor(value) {
@@ -917,8 +1284,10 @@
   }
 
   function startGame() {
+    if (shopOpen) closeShop();
     Sound.ensure();
     score = 0;
+    flightCoins = 0;
     paletteScore = -1;
     paletteCache = null;
     bestAtStart = best;
@@ -936,7 +1305,7 @@
     spawnInitialPipes();
     dom.score.textContent = '0';
     dom.score.classList.remove('pop');
-    setChapterLabel(0);
+    syncThemeUI();
     dom.hud.hidden = false;
     dom.pauseBtn.hidden = false;
     dom.startScreen.hidden = true;
@@ -952,8 +1321,10 @@
   }
 
   function goHome() {
+    if (shopOpen) closeShop();
     state = 'ready';
     score = 0;
+    flightCoins = 0;
     paletteScore = -1;
     paletteCache = null;
     isNewBest = false;
@@ -969,7 +1340,7 @@
     dom.pauseOverlay.hidden = true;
     dom.startScreen.hidden = false;
     dom.score.textContent = '0';
-    setChapterLabel(0);
+    syncThemeUI();
     hideToast();
     syncBodyState();
     blurFocus();
@@ -1031,6 +1402,7 @@
     dom.pauseBtn.hidden = true;
     dom.finalScore.textContent = String(score);
     dom.finalBest.textContent = String(best);
+    dom.flightCoins.textContent = '+' + flightCoins;
     dom.newBest.hidden = !isNewBest;
 
     const medal = medalFor(score);
@@ -1234,6 +1606,90 @@
       ctx.quadraticCurveTo(x - halfW * 0.3, tierTop + tierH * 0.46, x, tierTop);
       ctx.closePath();
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBlossomTree(x, baseY, h, trunk, dark, mid, light) {
+    ctx.save();
+    const tw = Math.max(2.2 * u, h * 0.082);
+    ctx.fillStyle = trunk;
+    ctx.beginPath();
+    ctx.moveTo(x - tw * 0.8, baseY);
+    ctx.quadraticCurveTo(x - tw * 0.32, baseY - h * 0.32, x - tw * 0.36, baseY - h * 0.6);
+    ctx.lineTo(x + tw * 0.36, baseY - h * 0.6);
+    ctx.quadraticCurveTo(x + tw * 0.32, baseY - h * 0.32, x + tw * 0.8, baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = trunk;
+    ctx.lineWidth = Math.max(1.4 * u, tw * 0.45);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - tw * 0.1, baseY - h * 0.44);
+    ctx.lineTo(x - h * 0.16, baseY - h * 0.68);
+    ctx.moveTo(x + tw * 0.12, baseY - h * 0.5);
+    ctx.lineTo(x + h * 0.17, baseY - h * 0.7);
+    ctx.stroke();
+
+    const blobs = [
+      [-0.3, -0.64, 0.3, 0], [0.28, -0.62, 0.29, 0], [0, -0.82, 0.34, 0],
+      [-0.17, -0.69, 0.25, 1], [0.19, -0.72, 0.25, 1], [0.02, -0.89, 0.22, 2],
+      [-0.34, -0.74, 0.15, 2], [0.34, -0.69, 0.14, 2]
+    ];
+    const cols = [dark, mid, light];
+    for (const b of blobs) {
+      ctx.beginPath();
+      ctx.ellipse(x + b[0] * h, baseY + b[1] * h, b[2] * h, b[2] * h * 0.82, 0, 0, TAU);
+      ctx.fillStyle = cols[b[3]];
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBambooClump(x, baseY, h, seed, stalkDark, stalkLight, leafDark, leafLight) {
+    ctx.save();
+    const offsets = [-0.24, 0.0, 0.22, -0.08];
+    const scaleY = [0.78, 1, 0.72, 0.9];
+    for (let i = 0; i < offsets.length; i++) {
+      const sx = x + offsets[i] * h * 0.58;
+      const sh = h * scaleY[i];
+      const lean = (hash(seed * 3.3 + i * 7.1) - 0.5) * 0.16 * sh;
+      const w = Math.max(2.1 * u, h * 0.052);
+      const topX = sx + lean;
+      const topY = baseY - sh;
+      ctx.strokeStyle = i % 2 ? stalkDark : stalkLight;
+      ctx.lineWidth = w;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, baseY);
+      ctx.quadraticCurveTo(sx + lean * 0.25, baseY - sh * 0.55, topX, topY);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(12,40,24,0.34)';
+      ctx.lineWidth = Math.max(1 * u, w * 0.26);
+      const nodes = 4 + Math.floor(hash(seed * 7.7 + i) * 2);
+      for (let n = 1; n <= nodes; n++) {
+        const t = n / (nodes + 0.5);
+        const nx = sx + lean * t * t;
+        const ny = baseY - sh * t;
+        ctx.beginPath();
+        ctx.moveTo(nx - w * 0.62, ny);
+        ctx.lineTo(nx + w * 0.62, ny);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = i % 2 ? leafLight : leafDark;
+      for (let l = 0; l < 3; l++) {
+        const ly = topY + sh * (0.05 + l * 0.11);
+        const lx = topX + (l % 2 ? 1 : -1) * (h * 0.045 + l * h * 0.018);
+        const ang = (l % 2 ? 1 : -1) * (0.5 + hash(seed * 5.1 + i * 3.7 + l) * 0.55) + 0.32;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(ang);
+        leafPath(h * 0.23, h * 0.045);
+        ctx.fill();
+        ctx.restore();
+      }
     }
     ctx.restore();
   }
@@ -1468,6 +1924,29 @@
      ------------------------------------------------------------------------ */
 
   function drawBackdrop(p) {
+    const map = currentMap();
+    const scenic = map.scenery;
+    const midBlossom = [
+      rgb(mix(p.mid, [44, 26, 44], 0.42)),
+      rgb(mix(p.mid, [196, 96, 140], 0.5)),
+      rgb(mix(p.mid, [240, 138, 172], 0.6)),
+      rgb(mix(p.mid, [255, 206, 224], 0.72))
+    ];
+    const nearBlossom = [
+      rgb(mix(p.near, [30, 18, 36], 0.5)),
+      rgb(mix(p.near, [195, 74, 130], 0.62)),
+      rgb(mix(p.near, [248, 134, 174], 0.68)),
+      rgb(mix(p.near, [255, 208, 226], 0.78))
+    ];
+    const bambooColors = (base) => [
+      rgb(mix(base, [24, 98, 66], 0.54)),
+      rgb(mix(base, [116, 196, 112], 0.62)),
+      rgb(mix(base, [60, 142, 80], 0.62)),
+      rgb(mix(base, [164, 224, 122], 0.7))
+    ];
+    const midBamboo = bambooColors(p.mid);
+    const nearBamboo = bambooColors(p.near);
+
     // Haze-distant mountains
     let off = worldScroll * 0.045;
     const f2Top = mix(p.far, p.sky2, 0.4);
@@ -1491,8 +1970,15 @@
       if (hash(k * 3.113 + 7.1) < 0.2) continue;
       const tx = k * step + (hash(k * 5.57 + 1.3) - 0.5) * step * 0.55;
       const sx = tx - off;
+      const baseY = ridgeMid(tx) + 9 * u;
       const h = (28 + hash(k * 8.91 + 4.2) * 29) * u;
-      drawPine(sx, ridgeMid(tx) + 9 * u, h, midPine);
+      if (scenic === 'blossom') {
+        drawBlossomTree(sx, baseY, h * 1.55, midBlossom[0], midBlossom[1], midBlossom[2], midBlossom[3]);
+      } else if (scenic === 'bamboo') {
+        drawBambooClump(sx, baseY, h * 2.25, k + 11, midBamboo[0], midBamboo[1], midBamboo[2], midBamboo[3]);
+      } else {
+        drawPine(sx, baseY, h, midPine);
+      }
     }
     drawRidge(
       ridgeMid, off,
@@ -1514,8 +2000,15 @@
       if (r1 < 0.24) continue;
       const tx = k * step + (hash(k * 6.71 + 0.6) - 0.5) * step * 0.5;
       const sx = tx - off;
+      const baseY = ridgeNear(tx) + 13 * u;
       const h = (56 + hash(k * 9.19 + 1.8) * 54) * u;
-      drawPine(sx, ridgeNear(tx) + 13 * u, h, nearPine);
+      if (scenic === 'blossom') {
+        drawBlossomTree(sx, baseY, h * 1.36, nearBlossom[0], nearBlossom[1], nearBlossom[2], nearBlossom[3]);
+      } else if (scenic === 'bamboo') {
+        drawBambooClump(sx, baseY, h * 2.15, k + 37, nearBamboo[0], nearBamboo[1], nearBamboo[2], nearBamboo[3]);
+      } else {
+        drawPine(sx, baseY, h, nearPine);
+      }
     }
 
     // Low rounded bushes right at the horizon
@@ -1715,7 +2208,8 @@
       if (r < 0.32) continue;
       const x = k * flowerStep - worldScroll + (hash(k * 7.19 + 5.5) - 0.5) * flowerStep * 0.7;
       const size = (0.82 + hash(k * 9.41 + 0.8) * 0.35) * u;
-      drawFlower(x, groundY + 1.5 * u, size, '#fff1c2', '#ffb733', darkGreen);
+      const flower = currentMap().flower;
+      drawFlower(x, groundY + 1.5 * u, size, flower[0], flower[1], darkGreen);
     }
   }
 
@@ -1943,9 +2437,108 @@
     drawPipeFoliage(p);
   }
 
+  function drawAurora() {
+    const env = currentEnvironment();
+    if (!env.aurora) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const bands = [
+      { y: 0.25, amp: 34, fat: 54, speed: 0.34, color: [92, 255, 190], alpha: 0.34 },
+      { y: 0.34, amp: 26, fat: 42, speed: -0.27, color: [110, 200, 255], alpha: 0.26 },
+      { y: 0.19, amp: 22, fat: 30, speed: 0.45, color: [176, 255, 150], alpha: 0.2 }
+    ];
+    for (const b of bands) {
+      const baseY = groundY * b.y;
+      const g = ctx.createLinearGradient(0, baseY - b.fat * u * 2.1, 0, baseY + b.fat * u * 2.1);
+      g.addColorStop(0, rgb(b.color, 0));
+      g.addColorStop(0.42, rgb(b.color, b.alpha));
+      g.addColorStop(0.64, rgb(b.color, b.alpha * 0.5));
+      g.addColorStop(1, rgb(b.color, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      const step = Math.max(12, 16 * u);
+      let first = true;
+      for (let x = -step; x <= W + step; x += step) {
+        const k = x / Math.max(1, W);
+        const y = baseY +
+          Math.sin(k * TAU * 1.35 + bgTime * b.speed + b.y * 9) * b.amp * u +
+          Math.sin(k * TAU * 2.9 - bgTime * b.speed * 0.6) * b.amp * 0.32 * u;
+        const top = y - b.fat * u * (0.65 + 0.35 * Math.sin(k * TAU * 1.1 + bgTime * 0.2));
+        if (first) { ctx.moveTo(x, top); first = false; } else ctx.lineTo(x, top);
+      }
+      for (let x = W + step; x >= -step; x -= step) {
+        const k = x / Math.max(1, W);
+        const y = baseY +
+          Math.sin(k * TAU * 1.35 + bgTime * b.speed + b.y * 9) * b.amp * u +
+          Math.sin(k * TAU * 2.9 - bgTime * b.speed * 0.6) * b.amp * 0.32 * u;
+        const bot = y + b.fat * u * (0.55 + 0.35 * Math.sin(k * TAU * 1.4 - bgTime * 0.17));
+        ctx.lineTo(x, bot);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   /* ------------------------------------------------------------------------
-     Ambient motes: pollen by day, fireflies at night
+     Ambient motes: pollen by day, fireflies at night, plus map & sky effects
      ------------------------------------------------------------------------ */
+
+  function drawAirAmbient(kind) {
+    const count = kind === 'ember' ? 16 : 22;
+    const span = W + 140 * u;
+    for (let i = 0; i < count; i++) {
+      const seed = i * 2.73 + (kind === 'petal' ? 11.3 : kind === 'leaf' ? 31.7 : 57.1);
+      const sx = hash(seed * 1.37 + 0.4);
+      const sy = hash(seed * 3.91 + 2.1);
+      const sp = 0.55 + hash(seed * 5.23 + 0.9) * 0.8;
+      const ph = hash(seed * 7.17 + 3.5) * TAU;
+      if (kind === 'ember') {
+        const range = groundY * 0.86;
+        const rise = (18 + hash(seed * 8.1 + 2.2) * 26) * u;
+        const y = groundY - ((sy * range + bgTime * rise) % range);
+        const x = ((sx * span - worldScroll * 0.2 - bgTime * 12 * u * sp) % span + span) % span - 70 * u + Math.sin(bgTime * 1.2 + ph) * 14 * u;
+        const a = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(bgTime * 2.4 + ph));
+        fillCircle(x, y, (4.5 + sp * 3) * u, rgb([255, 150, 60], 0.14 * a));
+        fillCircle(x, y, (1.2 + sp * 0.9) * u, rgb([255, 226, 140], 0.86 * a));
+        continue;
+      }
+      const drift = kind === 'petal' ? 34 : 52;
+      const rate = kind === 'petal' ? 0.3 : 0.24;
+      const x = ((sx * span - worldScroll * rate - bgTime * drift * u * sp) % span + span) % span - 70 * u +
+        Math.sin(bgTime * 0.9 + ph) * 22 * u;
+      const y = groundY * (0.08 + 0.84 * sy) + Math.sin(bgTime * 1.05 * sp + ph) * 18 * u;
+      const rot = bgTime * (kind === 'petal' ? 1.1 + sp : 0.7 + sp * 0.7) + ph;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      if (kind === 'petal') {
+        const size = (3.2 + sp * 2.4) * u;
+        ctx.globalAlpha = 0.78;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, size * 1.5, size * 0.8, 0, 0, TAU);
+        ctx.fillStyle = i % 3 === 0 ? '#fff0f6' : i % 3 === 1 ? '#ffb7d3' : '#ff8fbd';
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        ctx.beginPath();
+        ctx.ellipse(-size * 0.3, -size * 0.2, size * 0.6, size * 0.25, -0.4, 0, TAU);
+        ctx.fill();
+      } else {
+        const size = (6.5 + sp * 4) * u;
+        ctx.globalAlpha = 0.82;
+        leafPath(size * 2.0, size * 0.62);
+        ctx.fillStyle = i % 3 === 0 ? '#d9f28a' : i % 3 === 1 ? '#8fd46a' : '#5fbc62';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(30,92,48,0.4)';
+        ctx.lineWidth = 0.9 * u;
+        ctx.beginPath();
+        ctx.moveTo(size * 0.2, 0);
+        ctx.lineTo(size * 1.7, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
 
   function drawAmbient(p) {
     for (const m of MOTES) {
@@ -1963,6 +2556,11 @@
         fillCircle(x, y, (0.9 + m.s * 1.2) * u, rgb(col, 0.62 * a));
       }
     }
+    const env = currentEnvironment();
+    const map = currentMap();
+    if (map.ambient === 'petals' || env.id === 'sakura') drawAirAmbient('petal');
+    if (map.ambient === 'leaves') drawAirAmbient('leaf');
+    if (env.id === 'ember') drawAirAmbient('ember');
   }
 
   /* ------------------------------------------------------------------------
@@ -2026,10 +2624,10 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#1e2b4a';
-        ctx.lineWidth = Math.max(4, p.size * 0.24);
+        ctx.strokeStyle = p.stroke || '#1e2b4a';
+        ctx.lineWidth = Math.max(4, p.size * (p.strokeRatio || 0.24));
         ctx.strokeText(p.text, p.x, p.y);
-        ctx.fillStyle = '#fff7df';
+        ctx.fillStyle = p.fill || '#fff7df';
         ctx.fillText(p.text, p.x, p.y);
         ctx.restore();
       } else if (p.type === 'confetti') {
@@ -2150,6 +2748,11 @@
       c.quadraticCurveTo(2.6, -26.8, 3.8, -18.2);
       c.quadraticCurveTo(7.8, -25.4, 12.2, -29.6);
       c.quadraticCurveTo(11.4, -21.6, 8, -13.5);
+    } else if (ch.crestStyle === 'swept') {
+      c.moveTo(-7, -13.5);
+      c.bezierCurveTo(-7, -23, 1, -29, 12, -30);
+      c.bezierCurveTo(8, -24, 7.5, -18.5, 9, -13);
+      c.bezierCurveTo(4, -15, -2, -14, -7, -13.5);
     } else {
       c.moveTo(-4, -15);
       c.bezierCurveTo(-7, -21, -3, -24, -1, -18);
@@ -2211,7 +2814,7 @@
     if (ch.facePatch) {
       c.beginPath();
       c.ellipse(7.2, -2.2, 11.2, 10.0, -0.08, 0, TAU);
-      c.fillStyle = 'rgba(244,252,255,0.8)';
+      c.fillStyle = ch.facePatchColor || 'rgba(244,252,255,0.8)';
       c.fill();
     }
 
@@ -2356,9 +2959,501 @@
   }
 
   function paintCharacterAvatars() {
-    for (const canvasEl of dom.charAvatars) {
-      const ch = CHARACTERS.find((item) => item.id === canvasEl.dataset.char) || CHARACTERS[0];
-      paintCharacterAvatar(canvasEl, ch);
+    if (dom.charPickerAvatar) paintCharacterAvatar(dom.charPickerAvatar, currentCharacter());
+  }
+
+  /* ------------------------------------------------------------------------
+     Feather shop: birds, environments and maps
+     ------------------------------------------------------------------------ */
+
+  const COIN_ICON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="#ffd23f" stroke="#1e2b4a" stroke-width="2"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="#e08b16" stroke-width="1.4" opacity="0.7"/><path d="m12 7.4 1.35 2.75 3.05.43-2.2 2.15.52 3.02L12 14.34l-2.72 1.41.52-3.02-2.2-2.15 3.05-.43L12 7.4Z" fill="#fff6c8"/></svg>';
+
+  function isEquipped(category, id) {
+    if (category === 'bird') return currentCharacter().id === id;
+    if (category === 'environment') return currentEnvironment().id === id;
+    return currentMap().id === id;
+  }
+
+  function setShopNotice(text) {
+    dom.shopNotice.textContent = text || '';
+    dom.shopNotice.classList.remove('is-error', 'is-good');
+    if (!text) return;
+    dom.shopNotice.classList.add(dom.shopNotice.dataset.tone === 'error' ? 'is-error' : 'is-good');
+    dom.shopNotice.dataset.tone = '';
+  }
+
+  function noticeFor(text, tone) {
+    setShopNotice('');
+    dom.shopNotice.dataset.tone = tone;
+    setShopNotice(text);
+  }
+
+  function renderShop() {
+    const items = SHOP_CATEGORIES[shopTab] || CHARACTERS;
+    let html = '';
+    for (const item of items) {
+      const has = owned[shopTab].has(item.id);
+      const worn = isEquipped(shopTab, item.id);
+      const affordable = coins >= item.price;
+      const classes = ['shop-card'];
+      if (worn) classes.push('is-equipped');
+      if (has) classes.push('is-owned');
+      if (!has && !affordable) classes.push('is-locked');
+
+      let preview = '';
+      if (shopTab === 'bird') {
+        preview = '<div class="shop-preview preview-bird preview-bird-' + item.id + '">' +
+          '<canvas class="shop-avatar" width="144" height="144" data-preview-char="' + item.id + '" aria-hidden="true"></canvas>' +
+          '<span class="shop-badge">' + (worn ? 'Flying' : has ? 'Owned' : item.kind) + '</span>' +
+          '</div>';
+      } else if (shopTab === 'environment') {
+        preview = '<div class="shop-preview preview-scene">' +
+          '<canvas class="shop-scene" width="300" height="160" data-preview-env="' + item.id + '" aria-hidden="true"></canvas>' +
+          '<span class="shop-badge">' + (worn ? 'Active sky' : item.kind) + '</span>' +
+          '</div>';
+      } else {
+        preview = '<div class="shop-preview preview-scene">' +
+          '<canvas class="shop-scene" width="300" height="160" data-preview-map="' + item.id + '" aria-hidden="true"></canvas>' +
+          '<span class="shop-badge">' + (worn ? 'Exploring' : item.kind) + '</span>' +
+          '</div>';
+      }
+
+      let status;
+      if (worn) status = '<span class="shop-status is-good">● In use</span>';
+      else if (has) status = '<span class="shop-status">✓ Owned</span>';
+      else if (affordable) status = '<span class="shop-price">' + COIN_ICON_SVG + '<strong>' + item.price + '</strong></span>';
+      else status = '<span class="shop-price is-short">' + COIN_ICON_SVG + '<strong>' + item.price + '</strong><em>need ' + (item.price - coins) + ' more</em></span>';
+
+      let action;
+      if (worn) {
+        action = '<button class="shop-action is-equipped" type="button" data-action="equipped" data-category="' + shopTab + '" data-id="' + item.id + '" disabled>Equipped</button>';
+      } else if (has) {
+        action = '<button class="shop-action is-equip" type="button" data-action="equip" data-category="' + shopTab + '" data-id="' + item.id + '">Equip</button>';
+      } else {
+        action = '<button class="shop-action is-buy' + (affordable ? '' : ' is-short') + '" type="button" data-action="buy" data-category="' + shopTab + '" data-id="' + item.id + '"' +
+          (affordable ? '' : ' title="Not enough coins yet — click to see how many more you need"') + '>Buy</button>';
+      }
+
+      html += '<article class="' + classes.join(' ') + '" data-item="' + item.id + '">' +
+        preview +
+        '<div class="shop-card-body">' +
+          '<div class="shop-card-head">' +
+            '<h3 class="shop-card-name">' + item.name + '</h3>' +
+            '<span class="shop-card-kind">' + item.kind + '</span>' +
+          '</div>' +
+          '<p class="shop-card-desc">' + item.desc + '</p>' +
+          '<div class="shop-card-foot">' + status + action + '</div>' +
+        '</div>' +
+      '</article>';
+    }
+    dom.shopGrid.innerHTML = html;
+
+    for (const canvasEl of dom.shopGrid.querySelectorAll('[data-preview-char]')) {
+      const ch = CHARACTERS.find((item) => item.id === canvasEl.dataset.previewChar);
+      if (ch) paintCharacterAvatar(canvasEl, ch);
+    }
+    for (const canvasEl of dom.shopGrid.querySelectorAll('[data-preview-env]')) {
+      const env = ENVIRONMENTS.find((item) => item.id === canvasEl.dataset.previewEnv);
+      if (env) paintEnvPreview(canvasEl, env);
+    }
+    for (const canvasEl of dom.shopGrid.querySelectorAll('[data-preview-map]')) {
+      const map = MAPS.find((item) => item.id === canvasEl.dataset.previewMap);
+      if (map) paintMapPreview(canvasEl, map);
+    }
+  }
+
+  function selectShopTab(tab) {
+    if (!SHOP_CATEGORIES[tab]) return;
+    shopTab = tab;
+    for (const btn of dom.shopTabs) {
+      const active = btn.dataset.shopTab === tab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+      btn.tabIndex = active ? 0 : -1;
+    }
+    dom.shopNotice.textContent = '';
+    dom.shopNotice.classList.remove('is-error', 'is-good');
+    dom.shopGrid.dataset.category = tab;
+    renderShop();
+  }
+
+  function equipShopItem(category, id, purchased) {
+    const items = SHOP_CATEGORIES[category];
+    if (!items) return;
+    const index = items.findIndex((item) => item.id === id);
+    if (index < 0) return;
+    const item = items[index];
+
+    if (category === 'bird') {
+      selectedCharacter = index;
+      writeStore(CHARACTER_KEY, selectedCharacter);
+      syncCharacterUI();
+      bird.wingKick = Math.max(bird.wingKick, 0.55);
+      if (!purchased) { Sound.ensure(); Sound.switchBird(); }
+      dom.liveStatus.textContent = 'Flyer changed to ' + item.name + ', the ' + item.kind.toLowerCase() + '.';
+    } else if (category === 'environment') {
+      selectedEnvironment = index;
+      writeStore(ENVIRONMENT_KEY, item.id);
+      paletteScore = -1;
+      paletteCache = null;
+      syncThemeUI();
+      if (!purchased) { Sound.ensure(); Sound.switchBird(); }
+      dom.liveStatus.textContent = 'Sky changed to ' + item.name + '.';
+    } else {
+      selectedMap = index;
+      writeStore(MAP_KEY, item.id);
+      syncThemeUI();
+      if (!purchased) { Sound.ensure(); Sound.switchBird(); }
+      dom.liveStatus.textContent = 'Map changed to ' + item.name + '.';
+    }
+
+    noticeFor(purchased ? 'Purchased ' + item.name + ' and equipped it!' : 'Equipped ' + item.name + '.', 'good');
+    renderShop();
+  }
+
+  function handleShopAction(category, id) {
+    const items = SHOP_CATEGORIES[category];
+    if (!items) return;
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+
+    if (owned[category].has(id)) {
+      equipShopItem(category, id, false);
+      return;
+    }
+    if (coins < item.price) {
+      Sound.ensure();
+      Sound.deny();
+      const missing = item.price - coins;
+      noticeFor('You need ' + missing + ' more coin' + (missing === 1 ? '' : 's') + ' for ' + item.name + '.', 'error');
+      renderShop();
+      return;
+    }
+
+    coins -= item.price;
+    writeStore(COINS_KEY, coins);
+    owned[category].add(id);
+    persistOwned();
+    syncCoinUI(false);
+    Sound.ensure();
+    Sound.purchase();
+    equipShopItem(category, id, true);
+  }
+
+  function openShop(tab) {
+    if (state === 'playing' || state === 'dying' || state === 'paused' || shopOpen) return;
+    Sound.ensure();
+    Sound.click();
+    shopOpen = true;
+    shopLastFocus = document.activeElement;
+    dom.body.dataset.shop = 'true';
+    dom.shopOverlay.hidden = false;
+    syncCoinUI(false);
+    selectShopTab(tab && SHOP_CATEGORIES[tab] ? tab : shopTab);
+    dom.shopGrid.scrollTop = 0;
+    dom.shopCloseBtn.focus({ preventScroll: true });
+    dom.liveStatus.textContent = 'Feather shop opened.';
+  }
+
+  function closeShop() {
+    if (!shopOpen) return;
+    shopOpen = false;
+    const returnFocus = shopLastFocus || dom.shopBtn;
+    dom.shopOverlay.hidden = true;
+    dom.body.dataset.shop = 'false';
+    shopLastFocus = null;
+    if (returnFocus && returnFocus.isConnected && returnFocus.offsetParent !== null) {
+      returnFocus.focus({ preventScroll: true });
+    } else {
+      blurFocus();
+    }
+    Sound.click();
+    dom.liveStatus.textContent = state === 'gameover'
+      ? 'Shop closed. Press Space to fly again.'
+      : 'Shop closed. Press Space or click Start flying.';
+  }
+
+  /* Shop scene previews are painted on small standalone canvases. */
+
+  function paintPreviewBackdrop(c, p, w, h, sunX, sunY, sunScale) {
+    const sky = c.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, rgb(p.sky0));
+    sky.addColorStop(0.42, rgb(p.sky1));
+    sky.addColorStop(0.78, rgb(p.sky2));
+    sky.addColorStop(1, rgb(p.sky3));
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, h);
+
+    if (p.night > 0.35) {
+      c.fillStyle = 'rgba(255,246,220,' + (0.72 * clamp(p.night, 0, 1)).toFixed(3) + ')';
+      for (let i = 0; i < 26; i++) {
+        const sx = hash(i * 2.1 + 0.5) * w;
+        const sy = hash(i * 4.7 + 1.9) * h * 0.55;
+        const r = 0.7 + hash(i * 7.3 + 2.4) * 1.2;
+        c.beginPath();
+        c.arc(sx, sy, r, 0, TAU);
+        c.fill();
+      }
+    }
+
+    const sx = w * sunX;
+    const sy = h * sunY;
+    const sr = p.sunR * sunScale;
+    const glow = c.createRadialGradient(sx, sy, sr * 0.2, sx, sy, sr * 3.6);
+    glow.addColorStop(0, rgb(p.sunGlow, 0.55));
+    glow.addColorStop(1, rgb(p.sunGlow, 0));
+    c.fillStyle = glow;
+    c.fillRect(sx - sr * 3.8, sy - sr * 3.8, sr * 7.6, sr * 7.6);
+    c.beginPath();
+    c.arc(sx, sy, sr, 0, TAU);
+    c.fillStyle = rgb(p.sunCore);
+    c.fill();
+    if (p.night > 0.05) {
+      c.fillStyle = rgb(mix(p.sunCore, p.sunGlow, 0.6), 0.3 * clamp(p.night, 0, 1));
+      c.beginPath();
+      c.ellipse(sx - sr * 0.25, sy - sr * 0.1, sr * 0.2, sr * 0.16, -0.4, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.ellipse(sx + sr * 0.25, sy + sr * 0.22, sr * 0.15, sr * 0.12, -0.4, 0, TAU);
+      c.fill();
+    }
+
+    // clouds
+    c.save();
+    c.globalAlpha = 0.5 * (0.4 + p.cloudAlpha * 0.4);
+    c.fillStyle = rgb(p.cloud);
+    for (let i = 0; i < 3; i++) {
+      const cx = w * (0.14 + i * 0.3) + (i % 2 ? 12 : -8);
+      const cy = h * (0.16 + (i % 2) * 0.1);
+      c.beginPath();
+      c.ellipse(cx, cy, 20, 6, 0, 0, TAU);
+      c.ellipse(cx - 9, cy - 3, 11, 6, 0, 0, TAU);
+      c.ellipse(cx + 10, cy - 2, 12, 7, 0, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+
+    const ridge = (baseY, amp, color, phase) => {
+      c.beginPath();
+      c.moveTo(0, h);
+      for (let x = 0; x <= w + 8; x += 8) {
+        const y = baseY + Math.sin(x * 0.018 + phase) * amp + Math.sin(x * 0.041 + phase * 2) * amp * 0.35;
+        c.lineTo(x, y);
+      }
+      c.lineTo(w, h);
+      c.closePath();
+      c.fillStyle = color;
+      c.fill();
+    };
+    ridge(h * 0.67, 10, rgb(mix(p.far, p.sky2, 0.32)), 0.6);
+    ridge(h * 0.77, 9, rgb(mix(p.mid, p.far, 0.22)), 2.2);
+    ridge(h * 0.87, 7, rgb(p.near), 4.0);
+
+    const gh = h * 0.14;
+    const sand = c.createLinearGradient(0, h - gh, 0, h);
+    sand.addColorStop(0, rgb(p.sandLight));
+    sand.addColorStop(1, rgb(p.sandDark));
+    c.fillStyle = sand;
+    c.fillRect(0, h - gh, w, gh);
+    c.fillStyle = rgb(p.grassDark);
+    c.fillRect(0, h - gh, w, 5);
+    c.fillStyle = rgb(p.grassLight);
+    c.fillRect(0, h - gh, w, 2.5);
+    c.fillStyle = rgb(p.grassDark);
+    for (let x = 4; x < w; x += 11) {
+      c.beginPath();
+      c.arc(x, h - gh + 4, 4, 0, Math.PI);
+      c.fill();
+    }
+  }
+
+  function drawPreviewPipe(c, x, topH, gapBottom, groundTop, alpha) {
+    const pw2 = 17;
+    c.save();
+    c.globalAlpha = alpha === undefined ? 1 : alpha;
+    const pipeGrad = c.createLinearGradient(x, 0, x + pw2, 0);
+    pipeGrad.addColorStop(0, '#0d4437');
+    pipeGrad.addColorStop(0.3, '#6fd38e');
+    pipeGrad.addColorStop(0.62, '#218154');
+    pipeGrad.addColorStop(1, '#0a4134');
+    c.fillStyle = pipeGrad;
+    c.strokeStyle = '#0b3b30';
+    c.lineWidth = 2;
+    c.fillRect(x, 0, pw2, topH);
+    c.strokeRect(x, 0, pw2, topH);
+    c.fillRect(x - 5, topH - 13, pw2 + 10, 13);
+    c.strokeRect(x - 5, topH - 13, pw2 + 10, 13);
+    c.fillRect(x, gapBottom + 13, pw2, groundTop - gapBottom - 13);
+    c.strokeRect(x, gapBottom + 13, pw2, groundTop - gapBottom - 13);
+    c.fillRect(x - 5, gapBottom, pw2 + 10, 13);
+    c.strokeRect(x - 5, gapBottom, pw2 + 10, 13);
+    c.fillStyle = '#ffd86b';
+    c.fillRect(x - 3, topH - 8, pw2 + 6, 3);
+    c.fillRect(x - 3, gapBottom + 4, pw2 + 6, 3);
+    c.restore();
+  }
+
+  function paintEnvPreview(canvasEl, env) {
+    const c = canvasEl.getContext('2d');
+    if (!c) return;
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+    const p = env.previewPalette;
+    c.clearRect(0, 0, w, h);
+
+    paintPreviewBackdrop(
+      c, p, w, h,
+      clamp(p.sunXR, 0.24, 0.78),
+      0.22 + p.sunYR * 0.4,
+      0.28
+    );
+
+    if (env.aurora) {
+      c.save();
+      c.globalCompositeOperation = 'screen';
+      for (let band = 0; band < 3; band++) {
+        c.beginPath();
+        for (let x = -10; x <= w + 10; x += 10) {
+          const y = h * (0.2 + band * 0.09) + Math.sin(x * 0.025 + band * 1.7) * 11 + Math.sin(x * 0.055 + band) * 5;
+          if (x === -10) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.strokeStyle = band === 0 ? 'rgba(110,255,198,0.42)' : band === 1 ? 'rgba(120,200,255,0.32)' : 'rgba(190,255,160,0.26)';
+        c.lineWidth = 14 - band * 2;
+        c.lineCap = 'round';
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    drawPreviewPipe(c, w * 0.7, h * 0.31, h * 0.61, h * 0.86, 1);
+  }
+
+  function paintMapPreview(canvasEl, map) {
+    const c = canvasEl.getContext('2d');
+    if (!c) return;
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+    const p = currentPalette();
+    c.clearRect(0, 0, w, h);
+
+    paintPreviewBackdrop(c, p, w, h, 0.78, 0.27, 0.24);
+
+    const groundTop = h * 0.86;
+    const nearBase = (x) => h * 0.84 + Math.sin(x * 0.018 + 4.0) * 7;
+    const xs = [0.12, 0.35, 0.57, 0.86];
+
+    for (let i = 0; i < xs.length; i++) {
+      const x = w * xs[i];
+      const base = nearBase(x) + 4;
+      if (map.scenery === 'blossom') {
+        const th = 30 + (i % 2) * 9;
+        c.fillStyle = '#593349';
+        c.beginPath();
+        c.moveTo(x - 3, base);
+        c.lineTo(x - 1.4, base - th * 0.55);
+        c.lineTo(x + 1.4, base - th * 0.55);
+        c.lineTo(x + 3, base);
+        c.closePath();
+        c.fill();
+        const blobs = [[-8, -th * 0.8, 11], [8, -th * 0.76, 11], [0, -th, 13], [-3, -th * 0.62, 9], [7, -th * 0.95, 8]];
+        for (let b = 0; b < blobs.length; b++) {
+          c.beginPath();
+          c.ellipse(x + blobs[b][0], base + blobs[b][1], blobs[b][2], blobs[b][2] * 0.82, 0, 0, TAU);
+          c.fillStyle = b < 2 ? '#f58bb4' : b === 2 ? '#ffd3e5' : '#ffaacb';
+          c.fill();
+        }
+      } else if (map.scenery === 'bamboo') {
+        const th = 44 + (i % 2) * 12;
+        for (let s = -1; s <= 1; s++) {
+          const bx = x + s * 9;
+          const bh = th * (s === 0 ? 1 : 0.8);
+          c.strokeStyle = s === 0 ? '#6ac27b' : '#3f9c66';
+          c.lineWidth = 4;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(bx, base);
+          c.quadraticCurveTo(bx + s * 3, base - bh * 0.5, bx + s * 5, base - bh);
+          c.stroke();
+          c.strokeStyle = 'rgba(16,60,36,0.4)';
+          c.lineWidth = 1.2;
+          for (let n = 1; n < 4; n++) {
+            const ny = base - bh * (n / 4);
+            const nx = bx + s * 4 * (n / 4);
+            c.beginPath();
+            c.moveTo(nx - 2.5, ny);
+            c.lineTo(nx + 2.5, ny);
+            c.stroke();
+          }
+          c.fillStyle = s % 2 ? '#a8e083' : '#7fd06d';
+          for (let l = 0; l < 2; l++) {
+            c.save();
+            c.translate(bx + s * 5, base - bh * (0.72 + l * 0.14));
+            c.rotate(s * 0.6 + l * 0.5);
+            c.beginPath();
+            c.ellipse(9, 0, 10, 2.8, 0, 0, TAU);
+            c.fill();
+            c.restore();
+          }
+        }
+      } else {
+        const th = 36 + (i % 2) * 10;
+        c.fillStyle = '#5a3c2a';
+        c.fillRect(x - 2.2, base - th * 0.28, 4.4, th * 0.28);
+        for (let tier = 0; tier < 3; tier++) {
+          const tw = 17 - tier * 4.4;
+          const ty = base - th * (0.22 + tier * 0.23);
+          c.beginPath();
+          c.moveTo(x, ty - th * 0.3);
+          c.lineTo(x + tw, ty + 4);
+          c.lineTo(x - tw, ty + 4);
+          c.closePath();
+          c.fillStyle = tier === 0 ? '#22694f' : tier === 1 ? '#2e805d' : '#3f9a6c';
+          c.fill();
+        }
+      }
+    }
+
+    // little wildflowers
+    for (let i = 0; i < 9; i++) {
+      const fx = hash(i * 6.13 + 2.8) * w;
+      const fy = groundTop - 2 + hash(i * 8.31 + 1.4) * 12;
+      const size = 1.6 + hash(i * 4.53 + 0.9) * 1.2;
+      c.fillStyle = map.flower[0];
+      for (let k = 0; k < 5; k++) {
+        const a = (k * TAU) / 5;
+        c.beginPath();
+        c.arc(fx + Math.cos(a) * size * 1.5, fy + Math.sin(a) * size * 1.5, size, 0, TAU);
+        c.fill();
+      }
+      c.fillStyle = map.flower[1];
+      c.beginPath();
+      c.arc(fx, fy, size * 1.05, 0, TAU);
+      c.fill();
+    }
+
+    // ambient petals / leaves floating in the preview
+    if (map.ambient) {
+      for (let i = 0; i < 14; i++) {
+        const ax = hash(i * 3.71 + 0.6) * w;
+        const ay = h * (0.08 + hash(i * 5.93 + 2.2) * 0.62);
+        const rot = hash(i * 7.17 + 1.1) * TAU;
+        c.save();
+        c.translate(ax, ay);
+        c.rotate(rot);
+        c.globalAlpha = 0.85;
+        if (map.ambient === 'petals') {
+          c.fillStyle = i % 2 ? '#ffb7d3' : '#ffe4f0';
+          c.beginPath();
+          c.ellipse(0, 0, 4.6, 2.3, 0, 0, TAU);
+          c.fill();
+        } else {
+          c.fillStyle = i % 2 ? '#a8e083' : '#d9f28a';
+          c.beginPath();
+          c.ellipse(0, 0, 5.4, 2.1, 0, 0, TAU);
+          c.fill();
+        }
+        c.restore();
+      }
     }
   }
 
@@ -2373,6 +3468,7 @@
 
     drawSky(p);
     drawStars(p);
+    drawAurora();
     drawSun(p);
     drawSkyBirds(p);
     drawClouds(p);
@@ -2465,6 +3561,40 @@
   function onKeyDown(e) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const code = e.code;
+
+    if (shopOpen) {
+      if (code === 'Escape') {
+        e.preventDefault();
+        closeShop();
+        return;
+      }
+      if (code === 'Tab') {
+        const focusables = Array.from(dom.shopOverlay.querySelectorAll('button:not([disabled])'))
+          .filter((el) => el.offsetParent !== null);
+        if (focusables.length) {
+          const idx = focusables.indexOf(document.activeElement);
+          let next = idx < 0 ? 0 : idx + (e.shiftKey ? -1 : 1);
+          if (next < 0) next = focusables.length - 1;
+          if (next >= focusables.length) next = 0;
+          e.preventDefault();
+          focusables[next].focus();
+        }
+        return;
+      }
+      if (code === 'ArrowLeft' || code === 'ArrowRight') {
+        const order = dom.shopTabs.map((btn) => btn.dataset.shopTab);
+        const idx = Math.max(0, order.indexOf(shopTab));
+        const dir = code === 'ArrowRight' ? 1 : -1;
+        const nextTab = order[(idx + dir + order.length) % order.length];
+        selectShopTab(nextTab);
+        const tabBtn = dom.shopTabs.find((btn) => btn.dataset.shopTab === nextTab);
+        if (tabBtn) tabBtn.focus({ preventScroll: true });
+        e.preventDefault();
+        return;
+      }
+      return;
+    }
+
     const active = document.activeElement;
     const onControl = !!active && (active.tagName === 'BUTTON' || active.tagName === 'A' || active.tagName === 'INPUT');
 
@@ -2506,7 +3636,7 @@
     if (code === 'KeyC') {
       if (state === 'ready' || state === 'gameover') {
         e.preventDefault();
-        selectCharacter(selectedCharacter + 1);
+        cycleCharacter(1);
       }
       return;
     }
@@ -2535,14 +3665,28 @@
     window.addEventListener('resize', handleResize);
 
     dom.playBtn.addEventListener('click', () => { Sound.ensure(); startGame(); });
-    for (const chip of dom.charChips) {
-      chip.addEventListener('click', () => {
+    dom.charCycleBtn.addEventListener('click', () => {
+      Sound.ensure();
+      cycleCharacter(1);
+      dom.charCycleBtn.blur();
+    });
+    dom.shopBtn.addEventListener('click', () => { openShop(); dom.shopBtn.blur(); });
+    dom.shopCloseBtn.addEventListener('click', () => { closeShop(); });
+    dom.shopOverlay.addEventListener('pointerdown', (e) => {
+      if (e.target === dom.shopOverlay) closeShop();
+    });
+    for (const tab of dom.shopTabs) {
+      tab.addEventListener('click', () => {
         Sound.ensure();
-        const index = CHARACTERS.findIndex((ch) => ch.id === chip.dataset.char);
-        if (index >= 0) selectCharacter(index);
-        chip.blur();
+        Sound.click();
+        selectShopTab(tab.dataset.shopTab);
       });
     }
+    dom.shopGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.shop-action');
+      if (!btn || !dom.shopGrid.contains(btn)) return;
+      handleShopAction(btn.dataset.category, btn.dataset.id);
+    });
     dom.retryBtn.addEventListener('click', () => { Sound.ensure(); startGame(); });
     dom.homeBtn.addEventListener('click', () => { Sound.click(); goHome(); });
     dom.pauseBtn.addEventListener('click', () => { Sound.ensure(); Sound.click(); pauseGame(); });
@@ -2567,9 +3711,25 @@
     getState() {
       return {
         state, score, best, isNewBest, muted,
+        coins, flightCoins,
         character: currentCharacter().id,
         characterIndex: selectedCharacter,
         characters: CHARACTERS.map((ch) => ch.id),
+        characterPrices: CHARACTERS.map((ch) => ch.price),
+        environment: currentEnvironment().id,
+        environmentIndex: selectedEnvironment,
+        environments: ENVIRONMENTS.map((env) => env.id),
+        environmentPrices: ENVIRONMENTS.map((env) => env.price),
+        map: currentMap().id,
+        mapIndex: selectedMap,
+        maps: MAPS.map((map) => map.id),
+        mapPrices: MAPS.map((map) => map.price),
+        owned: {
+          bird: Array.from(owned.bird),
+          environment: Array.from(owned.environment),
+          map: Array.from(owned.map)
+        },
+        shopOpen, shopTab,
         W, H, u, groundY, groundH, birdX,
         bird: { x: birdX, y: bird.y, vy: bird.vy, rot: bird.rot, grounded: bird.grounded },
         pipes: pipes.map((p) => ({ x: p.x, gapTop: p.gapTop, gapBottom: p.gapBottom, gapH: p.gapH, scored: p.scored })),
@@ -2591,10 +3751,13 @@
     dom.soundBtn.setAttribute('aria-label', muted ? 'Unmute sound (M)' : 'Mute sound (M)');
     dom.soundBtn.title = muted ? 'Sound muted (M)' : 'Sound on (M)';
     syncCharacterUI();
-    paintCharacterAvatars();
+    syncCoinUI(false);
     syncBestUI();
     dom.finalBest.textContent = String(best);
-    setChapterLabel(0);
+    syncThemeUI();
+    dom.shopGrid.dataset.category = shopTab;
+    dom.shopOverlay.hidden = true;
+    dom.body.dataset.shop = 'false';
     syncBodyState();
     handleResize();
     resetBird();
