@@ -18,6 +18,16 @@
 
     <header class="topbar">
       <div class="top-left">
+        <div id="charPicker" class="char-picker" role="group" aria-label="Choose your bird" title="Change bird (C)">
+          <button class="char-chip is-active" type="button" data-char="sunny" aria-pressed="true" aria-label="Choose Sunny, the golden finch">
+            <span class="char-avatar-wrap"><canvas class="char-avatar" width="128" height="128" data-char="sunny" aria-hidden="true"></canvas></span>
+            <span class="char-name">Sunny</span>
+          </button>
+          <button class="char-chip" type="button" data-char="breezy" aria-pressed="false" aria-label="Choose Breezy, the blue jay">
+            <span class="char-avatar-wrap"><canvas class="char-avatar" width="128" height="128" data-char="breezy" aria-hidden="true"></canvas></span>
+            <span class="char-name">Breezy</span>
+          </button>
+        </div>
         <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game (P)" title="Pause (P)" hidden>
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.8" y="4.8" width="4.3" height="14.4" rx="1.6"/><rect x="13.9" y="4.8" width="4.3" height="14.4" rx="1.6"/></svg>
         </button>
